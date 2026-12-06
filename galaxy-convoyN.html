@@ -36,7 +36,8 @@ h2{margin:0;font-size:32px;font-weight:800;text-shadow:0 3px 0 #2a0f6e}
 #bossBar i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#ff5fd2,#ffa24d);direction:ltr}
 #hint{position:absolute;bottom:30%;left:0;right:0;text-align:center;font-size:22px;font-weight:800;text-shadow:0 2px 6px #000;animation:pulse 1.2s infinite;pointer-events:none}
 @keyframes pulse{50%{opacity:.35}}
-#grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;width:100%;max-width:340px}
+#grid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;width:100%;max-width:340px}
+.world{grid-column:1/-1;font-weight:800;font-size:17px;text-align:right;margin:4px 2px -2px;text-shadow:0 2px 0 #1a0c3d}
 .lv{position:relative;font:inherit;font-weight:800;font-size:22px;aspect-ratio:1;border-radius:16px;border:0;color:#fff;background:linear-gradient(180deg,#8a5cff,#4b2bb5);box-shadow:0 4px 0 #2a1470;cursor:pointer;padding:0}
 .lv small{position:absolute;bottom:3px;left:0;right:0;font-size:11px;color:var(--gold);letter-spacing:1px}
 .lv.locked{background:rgba(255,255,255,.08);box-shadow:none;color:rgba(255,255,255,.35);cursor:default}
@@ -115,7 +116,7 @@ h2{margin:0;font-size:32px;font-weight:800;text-shadow:0 3px 0 #2a0f6e}
 
 <script>
 (()=>{
-const W=420,H=720,ROAD_L=112,ROAD_R=308,ROAD_C=210,FY=H-150,MAXN=30,LEVELS=15,SP=20,CAPY=318,STACKY=446,STEP=46,WAVE_GAP=8;
+const W=420,H=720,ROAD_L=112,ROAD_R=308,ROAD_C=210,FY=H-150,MAXN=30,SP=20,CAPY=318,STACKY=446,STEP=46,WAVE_GAP=8;
 const COLS=[{x0:8,x1:106,cx:57},{x0:314,x1:412,cx:363}];
 const FONT='"Baloo Bhaijaan 2",system-ui,sans-serif';
 const $=id=>document.getElementById(id);
@@ -162,6 +163,26 @@ function buildLevel(L){
   return {waves,bossHp:L===1?250:Math.round(380*Math.pow(1.45,L-1)),stackSide:L%2?0:1};
 }
 
+/* ---------- worlds & level table ----------
+   كل مرحلة صفّ في LEVEL_INFO: عالمها (w = رقم في WORLDS) واسمها.
+   عدد المراحل LEVELS يُحسب من طول الجدول. أرقام الصعوبة ما زالت في buildLevel. */
+const WORLDS=[
+  {name:'سديم البنفسج',title:'#c9b2ff',bg:['#1b0b45','#2a0f5e','#120630'],road:['rgba(80,200,255,.10)','rgba(120,90,255,.22)'],
+   glow:'#5ff0ff',edge:'#7ff6ff',pad:'rgba(140,220,255,.05)',padLine:'rgba(160,230,255,.25)',dash:'rgba(180,230,255,.18)',star:'#dff'},
+  {name:'بحر الجليد',title:'#a8f4ff',bg:['#071d4a','#0c3a72','#04122e'],road:['rgba(140,240,255,.10)','rgba(90,190,255,.24)'],
+   glow:'#a8fcff',edge:'#dcfdff',pad:'rgba(190,245,255,.06)',padLine:'rgba(210,250,255,.30)',dash:'rgba(220,250,255,.20)',star:'#f0ffff'},
+  {name:'جمر النجوم',title:'#ffbe7a',bg:['#3a0c1c','#5c1530','#1a0510'],road:['rgba(255,160,90,.10)','rgba(255,90,110,.22)'],
+   glow:'#ff9a4d',edge:'#ffc98a',pad:'rgba(255,190,140,.05)',padLine:'rgba(255,205,160,.28)',dash:'rgba(255,215,180,.18)',star:'#ffeedd'}
+];
+const LEVEL_INFO=[
+  {w:0,name:'أول الطريق'},{w:0,name:'غبار النجوم'},{w:0,name:'الممرّ المضيء'},{w:0,name:'زحف الهلام'},{w:0,name:'بوابة السديم'},
+  {w:1,name:'الشاطئ المتجمّد'},{w:1,name:'رياح الصقيع'},{w:1,name:'كهوف البلّور'},{w:1,name:'الجسر الأزرق'},{w:1,name:'قلب الجليد'},
+  {w:2,name:'الأفق المشتعل'},{w:2,name:'مطر الشهب'},{w:2,name:'وادي الجمر'},{w:2,name:'الحصن الأخير'},{w:2,name:'معركة المجرّة'}
+];
+const LEVELS=LEVEL_INFO.length;
+const lvInfo=L=>LEVEL_INFO[L-1];
+const worldOf=L=>WORLDS[lvInfo(L).w];
+
 /* ---------- state ---------- */
 let G=null,paused=false,menuT=0;
 const keys={l:false,r:false};
@@ -175,6 +196,7 @@ function startLevel(L){
      bullets:[],blobs:[],boss:null,guards:[],parts:[],texts:[],coins:0,t:0,state:'play',endT:0,shake:0,hintT:4.5,shown:false,
      stack:{side:lv.stackSide,broken:0,items:[]},cap:{side:1-lv.stackSide,opened:0,item:null,respawn:0}};
   refillStack(false);newCap();
+  const wd=worldOf(L);addText(ROAD_C,H*.26,wd.name,wd.title,18,2.2);addText(ROAD_C,H*.26+32,lvInfo(L).name,'#fff',30,2.2);
   paused=false;
   show(null);$('hud').classList.remove('hidden');$('hint').classList.remove('hidden');$('bossBar').classList.add('hidden');
   $('hLvl').textContent=L;
@@ -334,23 +356,24 @@ function rr(x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h
 function txt(t,x,y,size,col='#fff',stroke='#1a0c3d',w=5){t=String(t);ctx.direction=/[؀-ۿ]/.test(t)?'rtl':'ltr';ctx.font=`800 ${size}px ${FONT}`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineJoin='round';ctx.lineWidth=w;ctx.strokeStyle=stroke;ctx.strokeText(t,x,y);ctx.fillStyle=col;ctx.fillText(t,x,y)}
 
 function drawBg(dt){
-  const g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#1b0b45');g.addColorStop(.6,'#2a0f5e');g.addColorStop(1,'#120630');
+  const th=G?worldOf(G.L):WORLDS[0];
+  const g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,th.bg[0]);g.addColorStop(.6,th.bg[1]);g.addColorStop(1,th.bg[2]);
   ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
   for(const s of stars){s.y+=(4+s.z*8)*dt;if(s.y>H){s.y-=H;s.x=R()*W}
-    ctx.globalAlpha=.35+s.z*.6;ctx.fillStyle='#dff';ctx.fillRect(s.x,s.y,1.2+s.z*1.4,1.2+s.z*1.4)}
+    ctx.globalAlpha=.35+s.z*.6;ctx.fillStyle=th.star;ctx.fillRect(s.x,s.y,1.2+s.z*1.4,1.2+s.z*1.4)}
   ctx.globalAlpha=1;
   if(!G){for(const d of deco){d.y+=40*dt;if(d.y>H+30){d.y=-30;d.h=R()*360}
     ctx.save();ctx.translate(d.x,d.y);ctx.rotate(d.rot+Math.sin(menuT+d.h)*.2);
     ctx.fillStyle=`hsla(${d.h},80%,65%,.55)`;ctx.beginPath();ctx.moveTo(0,-d.s);ctx.lineTo(d.s*.5,0);ctx.lineTo(0,d.s);ctx.lineTo(-d.s*.5,0);ctx.fill();ctx.restore()}}
   // side platforms
-  for(const c of COLS){ctx.fillStyle='rgba(140,220,255,.05)';rr(c.x0,150,c.x1-c.x0,330,16);ctx.fill();
-    ctx.setLineDash([6,6]);ctx.strokeStyle='rgba(160,230,255,.25)';ctx.lineWidth=2;ctx.stroke();ctx.setLineDash([])}
+  for(const c of COLS){ctx.fillStyle=th.pad;rr(c.x0,150,c.x1-c.x0,330,16);ctx.fill();
+    ctx.setLineDash([6,6]);ctx.strokeStyle=th.padLine;ctx.lineWidth=2;ctx.stroke();ctx.setLineDash([])}
   // road
-  const rg=ctx.createLinearGradient(ROAD_L,0,ROAD_R,0);rg.addColorStop(0,'rgba(80,200,255,.10)');rg.addColorStop(.5,'rgba(120,90,255,.22)');rg.addColorStop(1,'rgba(80,200,255,.10)');
+  const rg=ctx.createLinearGradient(ROAD_L,0,ROAD_R,0);rg.addColorStop(0,th.road[0]);rg.addColorStop(.5,th.road[1]);rg.addColorStop(1,th.road[0]);
   ctx.fillStyle=rg;ctx.fillRect(ROAD_L,0,ROAD_R-ROAD_L,H);
-  ctx.shadowColor='#5ff0ff';ctx.shadowBlur=14;ctx.strokeStyle='#7ff6ff';ctx.lineWidth=3;
+  ctx.shadowColor=th.glow;ctx.shadowBlur=14;ctx.strokeStyle=th.edge;ctx.lineWidth=3;
   ctx.beginPath();ctx.moveTo(ROAD_L,0);ctx.lineTo(ROAD_L,H);ctx.moveTo(ROAD_R,0);ctx.lineTo(ROAD_R,H);ctx.stroke();ctx.shadowBlur=0;
-  ctx.fillStyle='rgba(180,230,255,.18)';for(let y=10;y<H;y+=60)ctx.fillRect(ROAD_C-2,y,4,28);
+  ctx.fillStyle=th.dash;for(let y=10;y<H;y+=60)ctx.fillRect(ROAD_C-2,y,4,28);
   // barrier
   const pulse=.55+Math.sin((G?G.t:menuT)*5)*.25;
   ctx.shadowColor='#ff6bd6';ctx.shadowBlur=12;ctx.strokeStyle=`rgba(255,120,220,${pulse})`;ctx.lineWidth=4;ctx.setLineDash([12,8]);
@@ -503,7 +526,9 @@ function show(id){screens.forEach(s=>$(s).classList.toggle('hidden',s!==id));
 let shopReturn='menu';
 function renderLevels(){
   const g=$('grid');g.innerHTML='';
-  for(let i=1;i<=LEVELS;i++){const b=document.createElement('button');b.className='lv';
+  for(let i=1;i<=LEVELS;i++){
+    if(i===1||lvInfo(i-1).w!==lvInfo(i).w){const h=document.createElement('div');h.className='world';const wd=worldOf(i);h.textContent=wd.name;h.style.color=wd.title;g.appendChild(h)}
+    const b=document.createElement('button');b.className='lv';b.setAttribute('aria-label',`المرحلة ${i}: ${lvInfo(i).name}`);
     if(i>save.unlocked){b.classList.add('locked');b.textContent='🔒'}
     else{b.textContent=i;const s=save.stars[i]||0;if(s){const sm=document.createElement('small');sm.textContent='★'.repeat(s);b.appendChild(sm)}if(i===save.unlocked)b.classList.add('cur');
       b.onclick=()=>{audio();startLevel(i)}}
@@ -527,7 +552,7 @@ function finish(){
   const won=G.state==='won',L=G.L;let st=0;
   if(won){G.coins+=G.n;st=G.n>=12?3:G.n>=6?2:1;save.stars[L]=Math.max(save.stars[L]||0,st);if(L>=save.unlocked&&L<LEVELS)save.unlocked=L+1}
   save.coins+=G.coins;persist();
-  $('rTitle').textContent=won?(L===LEVELS?'أنقذت المجرّة كلها!':'انتصار!'):'اخترقت الهلاميات الحاجز';
+  $('rTitle').textContent=won?(L===LEVELS?'أنقذت المجرّة كلها!':lvInfo(L+1).w!==lvInfo(L).w?`اجتزت ${worldOf(L).name}!`:'انتصار!'):'اخترقت الهلاميات الحاجز';
   $('rStars').innerHTML=won?[1,2,3].map(i=>`<span class="${i<=st?'on':''}">★</span>`).join(''):'';
   $('rText').textContent=won?`نجت ${G.n} مركبة من القافلة`:'طوّر قافلتك في الورشة ثم حاول مجدداً';
   $('rCoins').textContent=G.coins;
