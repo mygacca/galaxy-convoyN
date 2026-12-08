@@ -128,7 +128,7 @@ h2{margin:0;font-size:32px;font-weight:800;text-shadow:0 3px 0 #2a0f6e}
 
 <script>
 (()=>{
-const W=420,H=720,ROAD_L=112,ROAD_R=308,ROAD_C=210,FY=H-150,MAXN=30,SP=20,CAPY=318,STACKY=446,STEP=46,WAVE_GAP=8;
+const W=420,H=720,ROAD_L=112,ROAD_R=308,ROAD_C=210,FY=H-150,MAXN=30,OVERFLOW_COIN=.5,SP=20,CAPY=318,STACKY=446,STEP=46,WAVE_GAP=8;
 const COLS=[{x0:8,x1:106,cx:57},{x0:314,x1:412,cx:363}];
 const FONT='"Baloo Bhaijaan 2",system-ui,sans-serif';
 const $=id=>document.getElementById(id);
@@ -210,7 +210,7 @@ function startLevel(L){
   const lv=buildLevel(L);
   G={L,waves:lv.waves,wi:0,waveT:2.2,bossHp:lv.bossHp,bossT:-1,n:2+save.up.start,x:ROAD_C,
      dmg:1+save.up.dmg*.5,rate:3+save.up.rate*.45,spread:false,fireT:.2,
-     bullets:[],blobs:[],boss:null,guards:[],parts:[],texts:[],coins:0,t:0,state:'play',endT:0,shake:0,hintT:4.5,shown:false,
+     bullets:[],blobs:[],boss:null,guards:[],parts:[],texts:[],coins:0,ovf:0,t:0,state:'play',endT:0,shake:0,hintT:4.5,shown:false,
      stack:{side:lv.stackSide,broken:0,items:[]},cap:{side:1-lv.stackSide,opened:0,item:null,respawn:0}};
   refillStack(false);newCap();
   const wd=worldOf(L);addText(ROAD_C,H*.26,wd.name,wd.title,18,2.2);addText(ROAD_C,H*.26+32,lvInfo(L).name,'#fff',30,2.2);
@@ -240,8 +240,10 @@ function newCap(){const c=G.cap,kinds=['dmg','rate','guard','spread'];
 function breakStack(){
   const s=G.stack,it=s.items.shift(),col=COLS[s.side];
   const a=Math.min(MAXN,G.n+it.v)-G.n;G.n+=a;s.broken++;G.coins+=1;
+  G.ovf+=(it.v-a)*OVERFLOW_COIN;const c=Math.floor(G.ovf+1e-9);G.ovf-=c;G.coins+=c; // المركبات الزائدة عن MAXN تصير عملات
   burst(col.cx,STACKY,'#7fe9ff',18,200);sfx.block();
-  addText(col.cx,STACKY-14,a>0?`‎+${a}`:'القافلة مكتملة',a>0?'#9ff3ff':'#ffd34d',a>0?30:18);
+  if(a>0)addText(col.cx,STACKY-14,`‎+${a}`,'#9ff3ff',30);
+  if(c)addText(col.cx,STACKY+(a>0?14:-14),`عملة ‎+${c}`,'#ffd34d',20);else if(!a)addText(col.cx,STACKY-14,'القافلة مكتملة','#ffd34d',18);
   s.items.forEach(o=>o.off-=STEP);refillStack(true);
 }
 const CAPNAME={guard:'حارس',dmg:'قوة النيران',rate:'سرعة الإطلاق',spread:'طلقات ثلاثية'};
