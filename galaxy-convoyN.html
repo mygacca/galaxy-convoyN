@@ -35,6 +35,7 @@ h2{margin:0;font-size:32px;font-weight:800;text-shadow:0 3px 0 #2a0f6e}
 #bossBar{position:absolute;top:56px;left:22px;right:22px;text-align:center;font-weight:800;font-size:15px;text-shadow:0 2px 0 #000}
 #bossBar div{height:14px;margin-top:2px;border-radius:8px;background:rgba(0,0,0,.5);border:2px solid #ffb0ec;overflow:hidden}
 #bossBar i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#ff5fd2,#ffa24d);direction:ltr}
+#bossBar.shield div{border-color:#dffcff}#bossBar.shield i{background:linear-gradient(90deg,#bff6ff,#5fb8ff)}
 #hint{position:absolute;bottom:30%;left:0;right:0;text-align:center;font-size:22px;font-weight:800;text-shadow:0 2px 6px #000;animation:pulse 1.2s infinite;pointer-events:none}
 @keyframes pulse{50%{opacity:.35}}
 #grid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;width:100%;max-width:340px}
@@ -63,7 +64,7 @@ h2{margin:0;font-size:32px;font-weight:800;text-shadow:0 3px 0 #2a0f6e}
     <div class="prog"><i id="hProg"></i></div>
     <div class="pill"><span class="coin"></span> <span id="hCoins">0</span></div>
   </div>
-  <div id="bossBar" class="hidden"><span>الملك الهلامي</span><div><i id="bossFill"></i></div></div>
+  <div id="bossBar" class="hidden"><span id="bossName">الملك الهلامي</span><div><i id="bossFill"></i></div></div>
   <div id="hint" class="hidden">اسحب ↔ واكسر الجوائز على الجانبين<br><span style="font-size:16px;opacity:.85">ولا تدع الهلاميات تعبر الحاجز!</span></div>
 
   <div id="menu" class="screen">
@@ -183,13 +184,22 @@ const KINDS={
   zig:{name:'المتعرّجة',tip:'تتمايل وهي تنزل',col:['#d4f1ff','#3a7cf0'],amp:34,freq:2.4},
   split:{name:'المنقسمة',tip:'تنقسم إلى اثنتين',col:['#fff3a6','#d69a00'],hp:.6,childHp:.5}
 };
+/* زعيم كل عالم (boss في WORLDS). col: ألوان الجسم الثلاثة، crown: لون التاج وحدّه.
+   hpMul يضرب صحة الزعيم المحسوبة في buildLevel. */
+const BOSSES={
+  king:{name:'الملك الهلامي',col:['#ffb0ec','#c42fae','#5e0f6a'],flash:'#ffd6f5',crown:['#ffd34d','#8a5a00'],hpMul:1},
+  frost:{name:'عملاق الصقيع',tip:'يحتمي بدرع جليدي بين حين وآخر',col:['#bfeaff','#3f9fe0','#10336a'],flash:'#7fc6ff',crown:['#e6fdff','#2a6a9a'],
+    hpMul:.7,shieldEvery:7,shieldFor:2.5,shieldDmg:.15},
+  twin:{name:'ملك الجمر',tip:'ينقسم إلى توأمين عند نصف حياته',col:['#ffd9a8','#ff6a2a','#6a1208'],flash:'#ffb070',crown:['#ffd34d','#8a3a00'],
+    hpMul:1,splitAt:.5,childR:46,spread:62}
+};
 const WORLDS=[
   {name:'سديم البنفسج',title:'#c9b2ff',bg:['#1b0b45','#2a0f5e','#120630'],road:['rgba(80,200,255,.10)','rgba(120,90,255,.22)'],
-   glow:'#5ff0ff',edge:'#7ff6ff',pad:'rgba(140,220,255,.05)',padLine:'rgba(160,230,255,.25)',dash:'rgba(180,230,255,.18)',star:'#dff',mix:{}},
+   glow:'#5ff0ff',edge:'#7ff6ff',pad:'rgba(140,220,255,.05)',padLine:'rgba(160,230,255,.25)',dash:'rgba(180,230,255,.18)',star:'#dff',mix:{},boss:'king'},
   {name:'بحر الجليد',title:'#a8f4ff',bg:['#071d4a','#0c3a72','#04122e'],road:['rgba(140,240,255,.10)','rgba(90,190,255,.24)'],
-   glow:'#a8fcff',edge:'#dcfdff',pad:'rgba(190,245,255,.06)',padLine:'rgba(210,250,255,.30)',dash:'rgba(220,250,255,.20)',star:'#f0ffff',mix:{zig:.35}},
+   glow:'#a8fcff',edge:'#dcfdff',pad:'rgba(190,245,255,.06)',padLine:'rgba(210,250,255,.30)',dash:'rgba(220,250,255,.20)',star:'#f0ffff',mix:{zig:.35},boss:'frost'},
   {name:'جمر النجوم',title:'#ffbe7a',bg:['#3a0c1c','#5c1530','#1a0510'],road:['rgba(255,160,90,.10)','rgba(255,90,110,.22)'],
-   glow:'#ff9a4d',edge:'#ffc98a',pad:'rgba(255,190,140,.05)',padLine:'rgba(255,205,160,.28)',dash:'rgba(255,215,180,.18)',star:'#ffeedd',mix:{zig:.2,split:.3}}
+   glow:'#ff9a4d',edge:'#ffc98a',pad:'rgba(255,190,140,.05)',padLine:'rgba(255,205,160,.28)',dash:'rgba(255,215,180,.18)',star:'#ffeedd',mix:{zig:.2,split:.3},boss:'twin'}
 ];
 const LEVEL_INFO=[
   {w:0,name:'أول الطريق'},{w:0,name:'غبار النجوم'},{w:0,name:'الممرّ المضيء'},{w:0,name:'زحف الهلام'},{w:0,name:'بوابة السديم'},
@@ -272,11 +282,20 @@ function spawnWave(w){
   if(w.big)G.blobs.push(mkBlob(cx,-40-Math.ceil(w.k/6)*30,w.hp*5,true));
   addText(ROAD_C,150,`الموجة ${G.wi+1} من ${G.waves.length}`,'#ffd34d',22,1.4);sfx.wave();
 }
+/* الزعيم: G.boss يحمل الصحة الكلية (hp و max) والموضع المركزي (x و y)، وأجسامه في bodies.
+   الملك وعملاق الصقيع جسم واحد؛ ملك الجمر يصير جسمين عند splitAt من صحته. */
 function spawnBoss(){
-  G.boss={x:ROAD_C,y:-90,r:62,hp:G.bossHp,max:G.bossHp,spawnT:3,flash:0};
-  $('bossBar').classList.remove('hidden');sfx.boss();
-  addText(ROAD_C,H*.35,'الملك الهلامي قادم!','#ff9be6',26,1.8);
+  const T=BOSSES[worldOf(G.L).boss],hp=Math.round(G.bossHp*T.hpMul);
+  G.boss={type:worldOf(G.L).boss,x:ROAD_C,y:-90,hp,max:hp,spawnT:3,cyc:0,shield:false,split:false,
+    bodies:[{x:ROAD_C,y:-90,r:62,hp,flash:0,o:0}]};
+  $('bossName').textContent=T.name;$('bossBar').classList.remove('hidden');sfx.boss();
+  addText(ROAD_C,H*.35,T.name+' قادم!','#ff9be6',26,1.8);
+  if(T.tip)addText(ROAD_C,H*.35+30,T.tip,'#fff',16,2.6);
 }
+function bossAlive(){return G.boss.bodies.filter(o=>o.hp>0)}
+function splitBoss(){const B=G.boss,T=BOSSES.twin,o=B.bodies[0],h=o.hp/2;B.split=true;
+  B.bodies=[-1,1].map(d=>({x:o.x,y:o.y,r:T.childR,hp:h,flash:.1,o:0,side:d}));
+  burst(o.x,o.y,'#ffb36b',40,280);sfx.boss();G.shake=.25;addText(ROAD_C,H*.3,'انقسم إلى توأمين!','#ffbe7a',24,1.6)}
 
 function fire(){
   const pos=roverPos(),shooters=pos.slice(0,10),per=G.dmg*G.n/shooters.length;
@@ -288,7 +307,7 @@ function fire(){
 }
 function guardTarget(){
   let best=null;for(const b of G.blobs)if(b.y>10&&(!best||b.y>best.y))best=b;
-  if(best)return best;if(G.boss&&G.boss.hp>0&&G.boss.y>0)return G.boss;return null;
+  if(best)return best;if(G.boss&&G.boss.hp>0&&G.boss.y>0)return bossAlive()[0]||null;return null;
 }
 
 function burst(x,y,col,n=12,sp=160){for(let i=0;i<n;i++){const a=R()*6.283,s=sp*(.3+R());G.parts.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:.4+R()*.4,max:.8,col,r:2+R()*3})}}
@@ -344,14 +363,17 @@ function update(dt){
 
   const B=G.boss;
   if(B&&B.hp>0){
-    B.flash=Math.max(0,B.flash-dt);
+    const T=BOSSES[B.type],alive=bossAlive();
     B.y+=(B.y<130?45:7+G.L*.4)*dt;
     B.x=ROAD_C+Math.sin(G.t*.8)*40;
+    if(T.shieldEvery&&B.y>60){B.cyc+=dt;B.shield=B.cyc%T.shieldEvery>T.shieldEvery-T.shieldFor}
+    for(const o of alive){o.flash=Math.max(0,o.flash-dt);
+      const tgt=alive.length>1?o.side*T.spread:0;o.o+=(tgt-o.o)*Math.min(1,dt*3);o.x=B.x+o.o;o.y=B.y}
     B.spawnT-=dt;
     if(B.spawnT<=0&&B.y>60){B.spawnT=Math.max(1.2,2.8-G.L*.08);const hp=Math.round((4+(G.L-1)*2.8)*2.6);
-      for(let k=0;k<2+Math.floor(G.L/4);k++){const m=mkBlob(B.x+(R()-.5)*90,B.y+B.r*.5,hp,false);m.vy=52+R()*12;G.blobs.push(m)}}
-    if(G.n>0&&B.y+B.r*.85>=FY-12){G.n=0;G.shake=.6;sfx.hurt()}
-    $('bossFill').style.width=(100*B.hp/B.max)+'%';
+      for(let k=0;k<2+Math.floor(G.L/4);k++){const o=alive[k%alive.length],m=mkBlob(o.x+(R()-.5)*90*o.r/62,o.y+o.r*.5,hp,false);m.vy=52+R()*12;G.blobs.push(m)}}
+    if(G.n>0&&alive.some(o=>o.y+o.r*.85>=FY-12)){G.n=0;G.shake=.6;sfx.hurt()}
+    $('bossFill').style.width=(100*B.hp/B.max)+'%';$('bossBar').classList.toggle('shield',B.shield);
   }
 
   for(let i=G.parts.length-1;i>=0;i--){const p=G.parts[i];p.life-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=.96;p.vy*=.96;if(p.life<=0)G.parts.splice(i,1)}
@@ -361,7 +383,7 @@ function update(dt){
     if(G.n<=0){G.state='lost';G.endT=1.1;burst(G.x,FY,'#ff7b7b',40,260);sfx.lose()}
     else if(B&&B.hp<=0){G.state='won';G.endT=1.6;sfx.win();
       for(let k=0;k<5;k++)burst(B.x+(R()-.5)*80,B.y+(R()-.5)*80,k%2?'#ff7fe0':'#ffd34d',30,300);
-      G.coins+=20+G.L*6;G.blobs.forEach(b=>burst(b.x,b.y,'#8dff6b',8));G.blobs=[];$('bossBar').classList.add('hidden')}
+      G.coins+=20+G.L*6;G.blobs.forEach(b=>burst(b.x,b.y,'#8dff6b',8));G.blobs=[];$('bossBar').classList.add('hidden');$('bossBar').classList.remove('shield')}
   }else{G.endT-=dt;if(G.endT<=0&&!G.shown){G.shown=true;finish()}}
 
   const prog=(Math.max(0,G.wi-(G.wi<G.waves.length||G.blobs.length?1:0))+(B?1-Math.max(0,B.hp)/B.max:0))/(G.waves.length+1);
@@ -370,7 +392,13 @@ function update(dt){
 }
 function hit(b){
   const B=G.boss;
-  if(B&&B.hp>0){const dx=b.x-B.x,dy=b.y-B.y;if(dx*dx+dy*dy<B.r*B.r){B.hp-=b.dmg;B.flash=.06;if(R()<.15)burst(b.x,b.y,'#ffb0ec',2,80);return true}}
+  if(B&&B.hp>0)for(const o of B.bodies){if(o.hp<=0)continue;const dx=b.x-o.x,dy=b.y-o.y;
+    if(dx*dx+dy*dy<o.r*o.r){const T=BOSSES[B.type],d=B.shield?b.dmg*T.shieldDmg:b.dmg;
+      o.hp-=d;o.flash=.06;if(R()<(B.shield?.4:.15))burst(b.x,b.y,B.shield?'#eafcff':T.col[0],2,80);
+      if(o.hp<=0){B.x=o.x;B.y=o.y;if(B.bodies.some(q=>q.hp>0)){burst(o.x,o.y,T.col[1],30,260);sfx.block()}}
+      B.hp=B.bodies.reduce((a,q)=>a+Math.max(0,q.hp),0);
+      if(T.splitAt&&!B.split&&B.hp>0&&B.hp<=B.max*T.splitAt)splitBoss();
+      return true}}
   for(let i=0;i<G.blobs.length;i++){const o=G.blobs[i],dx=b.x-o.x,dy=b.y-o.y,rr=o.r+3;
     if(dx*dx+dy*dy<rr*rr){o.hp-=b.dmg;o.flash=.06;if(o.hp<=0)killBlob(i);return true}}
   if(b.g)return false;
@@ -488,20 +516,31 @@ function drawBlob(b){
   ctx.restore();
   txt(Math.ceil(b.hp),b.x,b.y+b.r*.45,b.big?16:b.kind==='mini'?9:11,'#fff','#1a0c3d',3);
 }
-function drawBoss(B){
-  ctx.save();ctx.translate(B.x,B.y);const w=Math.sin(G.t*3)*.05;ctx.scale(1+w,1-w);
-  const g=ctx.createRadialGradient(-20,-25,6,0,0,B.r);
-  if(B.flash>0){g.addColorStop(0,'#fff');g.addColorStop(1,'#ffd6f5')}else{g.addColorStop(0,'#ffb0ec');g.addColorStop(.6,'#c42fae');g.addColorStop(1,'#5e0f6a')}
-  ctx.fillStyle=g;ctx.beginPath();ctx.arc(0,0,B.r,Math.PI,0);
-  for(let i=0;i<=8;i++){const x=B.r-i*2*B.r/8;ctx.quadraticCurveTo(x+B.r/8*.5,B.r*1.08+(i%2?6:-2),x,B.r*.85)}ctx.closePath();ctx.fill();
-  ctx.fillStyle='#ffd34d';ctx.strokeStyle='#8a5a00';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-28,-B.r+10);ctx.lineTo(-30,-B.r-16);ctx.lineTo(-14,-B.r-2);ctx.lineTo(0,-B.r-22);ctx.lineTo(14,-B.r-2);ctx.lineTo(30,-B.r-16);ctx.lineTo(28,-B.r+10);ctx.closePath();ctx.fill();ctx.stroke();
+function drawBoss(Bs){const T=BOSSES[Bs.type];
+  for(const o of Bs.bodies)if(o.hp>0){drawBossBody(o,T);if(Bs.shield)drawShield(o)}
+}
+function drawShield(o){
+  ctx.save();ctx.translate(o.x,o.y);ctx.rotate(G.t*.6);ctx.globalAlpha=.85;
+  ctx.fillStyle='rgba(200,245,255,.16)';ctx.strokeStyle='#e8fdff';ctx.lineWidth=4;ctx.shadowColor='#9ff3ff';ctx.shadowBlur=14;
+  ctx.beginPath();for(let i=0;i<6;i++){const a=i*Math.PI/3,r=o.r+16;ctx.lineTo(Math.cos(a)*r,Math.sin(a)*r)}ctx.closePath();ctx.fill();ctx.stroke();
+  ctx.restore();
+}
+function drawBossBody(o,T){const k=o.r/62,r=62;  // يُرسم بمقياس الزعيم الأصلي (نصف قطر 62) ثم يُصغَّر
+  ctx.save();ctx.translate(o.x,o.y);const w=Math.sin(G.t*3)*.05;ctx.scale(k*(1+w),k*(1-w));
+  const g=ctx.createRadialGradient(-20,-25,6,0,0,62);
+  if(o.flash>0){g.addColorStop(0,'#fff');g.addColorStop(1,T.flash)}else{g.addColorStop(0,T.col[0]);g.addColorStop(.6,T.col[1]);g.addColorStop(1,T.col[2])}
+  ctx.fillStyle=g;ctx.beginPath();ctx.arc(0,0,r,Math.PI,0);
+  for(let i=0;i<=8;i++){const x=r-i*2*r/8;ctx.quadraticCurveTo(x+r/8*.5,r*1.08+(i%2?6:-2),x,r*.85)}ctx.closePath();ctx.fill();
+  ctx.fillStyle=T.crown[0];ctx.strokeStyle=T.crown[1];ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-28,-r+10);ctx.lineTo(-30,-r-16);ctx.lineTo(-14,-r-2);ctx.lineTo(0,-r-22);ctx.lineTo(14,-r-2);ctx.lineTo(30,-r-16);ctx.lineTo(28,-r+10);ctx.closePath();ctx.fill();ctx.stroke();
   ctx.fillStyle='#fff';ctx.beginPath();ctx.ellipse(-20,-10,13,15,0,0,6.3);ctx.ellipse(20,-10,13,15,0,0,6.3);ctx.fill();
   ctx.fillStyle='#16102a';ctx.beginPath();ctx.arc(-18+Math.sin(G.t)*3,-6,6,0,6.3);ctx.arc(22+Math.sin(G.t)*3,-6,6,0,6.3);ctx.fill();
   ctx.strokeStyle='#16102a';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(-34,-30);ctx.lineTo(-10,-22);ctx.moveTo(34,-30);ctx.lineTo(10,-22);ctx.stroke();
   ctx.beginPath();ctx.arc(0,22,14,Math.PI*1.1,Math.PI*1.9,false);ctx.stroke();
   ctx.restore();
-  txt(Math.ceil(B.hp),B.x,B.y+36,24);
 }
+function drawBossHp(Bs){const al=bossAlive();if(!al.length)return;
+  if(al.length===1){const o=al[0];txt(Math.ceil(o.hp),o.x,o.y+36*o.r/62,24*Math.max(.8,o.r/62))}
+  else for(const o of al)txt(Math.ceil(o.hp),o.x,o.y+36*o.r/62,19)}
 function draw(dt){
   ctx.save();
   if(G&&G.shake>0)ctx.translate((R()-.5)*30*G.shake,(R()-.5)*30*G.shake);
@@ -509,7 +548,7 @@ function draw(dt){
   if(G){
     drawStack();drawCap();
     G.blobs.forEach(drawBlob);
-    if(G.boss&&G.boss.hp>0)drawBoss(G.boss);
+    if(G.boss&&G.boss.hp>0){drawBoss(G.boss);drawBossHp(G.boss)}
     ctx.fillStyle='#ffef9a';ctx.shadowColor='#ffcf4d';ctx.shadowBlur=8;
     for(const b of G.bullets)if(!b.g)ctx.fillRect(b.x-1.8,b.y-7,3.6,12);
     ctx.fillStyle='#9ff3ff';ctx.shadowColor='#5ff0ff';
