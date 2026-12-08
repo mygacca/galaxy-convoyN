@@ -20,6 +20,7 @@ h2{margin:0;font-size:32px;font-weight:800;text-shadow:0 3px 0 #2a0f6e}
 .btn{font:inherit;font-weight:800;font-size:22px;border:0;border-radius:18px;padding:10px 30px;min-width:200px;color:var(--ink);background:linear-gradient(180deg,#fff27a,#ffb627);box-shadow:0 5px 0 #b06a00,0 8px 18px rgba(0,0,0,.4);cursor:pointer}
 .btn:active{transform:translateY(3px);box-shadow:0 2px 0 #b06a00}
 .btn.alt{background:linear-gradient(180deg,#9ff3ff,#3ec3e0);box-shadow:0 5px 0 #1a6f86,0 8px 18px rgba(0,0,0,.4)}
+.btn.danger{background:linear-gradient(180deg,#ffa0a8,#e2435a);color:#fff;box-shadow:0 5px 0 #8a1a2a,0 8px 18px rgba(0,0,0,.4);text-shadow:0 2px 0 #8a1a2a}
 .btn.ghost{background:rgba(255,255,255,.12);color:#fff;box-shadow:0 4px 0 rgba(0,0,0,.35);font-size:18px;min-width:150px}
 .row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
 .coin{display:inline-block;width:.9em;height:.9em;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff6b0,#ffcc2e 45%,#c98a00);box-shadow:inset 0 0 0 2px #a86f00;vertical-align:-2px}
@@ -81,6 +82,7 @@ h2{margin:0;font-size:32px;font-weight:800;text-shadow:0 3px 0 #2a0f6e}
       <button class="btn alt" id="shopBtn" style="min-width:140px">الورشة</button>
       <button class="btn ghost" id="soundBtn" style="min-width:110px">الصوت: تشغيل</button>
     </div>
+    <button class="btn ghost" id="resetBtn" style="min-width:0;font-size:15px;padding:6px 18px">البدء من جديد</button>
     <div class="small">لعبة أصلية مستوحاة من نوع ألعاب «الممرّ والقافلة»؛ كل رسوماتها وشخصياتها وأسمائها مصمّمة خصيصاً.</div>
   </div>
 
@@ -105,6 +107,16 @@ h2{margin:0;font-size:32px;font-weight:800;text-shadow:0 3px 0 #2a0f6e}
     <div class="wallet">+<span class="coin"></span> <span id="rCoins">0</span></div>
     <button class="btn" id="rMain">التالية</button>
     <div class="row"><button class="btn ghost" id="rRetry">إعادة</button><button class="btn ghost" data-go="levels">المراحل</button><button class="btn ghost" data-go="shop">الورشة</button></div>
+  </div>
+
+  <div id="reset" class="screen hidden">
+    <h2>البدء من جديد</h2>
+    <div class="sub">اختر ما تريد تصفيره، ولا يمكن التراجع عنه.</div>
+    <button class="btn" id="resetLevels">المراحل فقط</button>
+    <div class="small">تُقفل المراحل ما عدا الأولى، وتُمحى النجوم. تبقى العملات وترقيات الورشة.</div>
+    <button class="btn danger" id="resetAll">كل شيء</button>
+    <div class="small">المراحل والنجوم والعملات وترقيات الورشة، كأنك تلعب أول مرة.</div>
+    <button class="btn ghost" data-go="menu">إلغاء</button>
   </div>
 
   <div id="pause" class="screen hidden">
@@ -164,20 +176,25 @@ function buildLevel(L){
 }
 
 /* ---------- worlds & level table ----------
-   كل مرحلة صفّ في LEVEL_INFO: عالمها (w = رقم في WORLDS) واسمها.
+   كل مرحلة صفّ في LEVEL_INFO: عالمها (w = رقم في WORLDS) واسمها، و intro إن كانت تعرّف بنوع جديد من الهلاميات.
+   mix في كل عالم: نسبة الهلاميات الصغيرة التي تأتي من كل نوع خاص (والباقي عادية).
    عدد المراحل LEVELS يُحسب من طول الجدول. أرقام الصعوبة ما زالت في buildLevel. */
+const KINDS={
+  zig:{name:'المتعرّجة',tip:'تتمايل وهي تنزل',col:['#d4f1ff','#3a7cf0'],amp:34,freq:2.4},
+  split:{name:'المنقسمة',tip:'تنقسم إلى اثنتين',col:['#fff3a6','#d69a00'],hp:.6,childHp:.5}
+};
 const WORLDS=[
   {name:'سديم البنفسج',title:'#c9b2ff',bg:['#1b0b45','#2a0f5e','#120630'],road:['rgba(80,200,255,.10)','rgba(120,90,255,.22)'],
-   glow:'#5ff0ff',edge:'#7ff6ff',pad:'rgba(140,220,255,.05)',padLine:'rgba(160,230,255,.25)',dash:'rgba(180,230,255,.18)',star:'#dff'},
+   glow:'#5ff0ff',edge:'#7ff6ff',pad:'rgba(140,220,255,.05)',padLine:'rgba(160,230,255,.25)',dash:'rgba(180,230,255,.18)',star:'#dff',mix:{}},
   {name:'بحر الجليد',title:'#a8f4ff',bg:['#071d4a','#0c3a72','#04122e'],road:['rgba(140,240,255,.10)','rgba(90,190,255,.24)'],
-   glow:'#a8fcff',edge:'#dcfdff',pad:'rgba(190,245,255,.06)',padLine:'rgba(210,250,255,.30)',dash:'rgba(220,250,255,.20)',star:'#f0ffff'},
+   glow:'#a8fcff',edge:'#dcfdff',pad:'rgba(190,245,255,.06)',padLine:'rgba(210,250,255,.30)',dash:'rgba(220,250,255,.20)',star:'#f0ffff',mix:{zig:.35}},
   {name:'جمر النجوم',title:'#ffbe7a',bg:['#3a0c1c','#5c1530','#1a0510'],road:['rgba(255,160,90,.10)','rgba(255,90,110,.22)'],
-   glow:'#ff9a4d',edge:'#ffc98a',pad:'rgba(255,190,140,.05)',padLine:'rgba(255,205,160,.28)',dash:'rgba(255,215,180,.18)',star:'#ffeedd'}
+   glow:'#ff9a4d',edge:'#ffc98a',pad:'rgba(255,190,140,.05)',padLine:'rgba(255,205,160,.28)',dash:'rgba(255,215,180,.18)',star:'#ffeedd',mix:{zig:.2,split:.3}}
 ];
 const LEVEL_INFO=[
   {w:0,name:'أول الطريق'},{w:0,name:'غبار النجوم'},{w:0,name:'الممرّ المضيء'},{w:0,name:'زحف الهلام'},{w:0,name:'بوابة السديم'},
-  {w:1,name:'الشاطئ المتجمّد'},{w:1,name:'رياح الصقيع'},{w:1,name:'كهوف البلّور'},{w:1,name:'الجسر الأزرق'},{w:1,name:'قلب الجليد'},
-  {w:2,name:'الأفق المشتعل'},{w:2,name:'مطر الشهب'},{w:2,name:'وادي الجمر'},{w:2,name:'الحصن الأخير'},{w:2,name:'معركة المجرّة'}
+  {w:1,name:'الشاطئ المتجمّد',intro:'zig'},{w:1,name:'رياح الصقيع'},{w:1,name:'كهوف البلّور'},{w:1,name:'الجسر الأزرق'},{w:1,name:'قلب الجليد'},
+  {w:2,name:'الأفق المشتعل',intro:'split'},{w:2,name:'مطر الشهب'},{w:2,name:'وادي الجمر'},{w:2,name:'الحصن الأخير'},{w:2,name:'معركة المجرّة'}
 ];
 const LEVELS=LEVEL_INFO.length;
 const lvInfo=L=>LEVEL_INFO[L-1];
@@ -197,6 +214,7 @@ function startLevel(L){
      stack:{side:lv.stackSide,broken:0,items:[]},cap:{side:1-lv.stackSide,opened:0,item:null,respawn:0}};
   refillStack(false);newCap();
   const wd=worldOf(L);addText(ROAD_C,H*.26,wd.name,wd.title,18,2.2);addText(ROAD_C,H*.26+32,lvInfo(L).name,'#fff',30,2.2);
+  const intro=lvInfo(L).intro;if(intro){const k=KINDS[intro];addText(ROAD_C,H*.42,'هلامية جديدة','#fff',16,3.4);addText(ROAD_C,H*.42+26,k.name,k.col[0],24,3.4);addText(ROAD_C,H*.42+52,k.tip,'#fff',15,3.4)}
   paused=false;
   show(null);$('hud').classList.remove('hidden');$('hint').classList.remove('hidden');$('bossBar').classList.add('hidden');
   $('hLvl').textContent=L;
@@ -240,11 +258,17 @@ function openCap(){
 }
 
 /* enemies */
-function mkBlob(x,y,hp,big){const v=40+G.L*1.5+R()*10;
-  return{x:clamp(x,ROAD_L+14,ROAD_R-14),y,hp,max:hp,big,r:big?24:13,vy:big?v*.7:v,wob:R()*6,flash:0,bite:big?3:1}}
+/* kind: 'norm' عادية، 'zig' متعرّجة، 'split' منقسمة، 'mini' نصف منقسمة */
+function mkBlob(x,y,hp,big,kind='norm'){const v=40+G.L*1.5+R()*10;
+  const b={x:clamp(x,ROAD_L+14,ROAD_R-14),y,hp,max:hp,big,kind,r:big?24:kind==='mini'?9:13,vy:big?v*.7:v,wob:R()*6,flash:0,bite:big?3:1};
+  if(kind==='zig'){b.zx=b.x;b.ph=R()*6.283}
+  return b}
+function pickKind(){const m=worldOf(G.L).mix,q=R();let acc=0;
+  for(const k in m){acc+=m[k];if(q<acc)return k}return 'norm'}
 function spawnWave(w){
   const cx=ROAD_L+w.width/2+R()*(ROAD_R-ROAD_L-w.width);
-  for(let i=0;i<w.k;i++){const row=Math.floor(i/6);G.blobs.push(mkBlob(cx-w.width/2+R()*w.width,-24-row*30-R()*10,w.hp,false))}
+  for(let i=0;i<w.k;i++){const row=Math.floor(i/6),kind=pickKind(),hp=kind==='split'?Math.max(1,Math.round(w.hp*KINDS.split.hp)):w.hp;
+    G.blobs.push(mkBlob(cx-w.width/2+R()*w.width,-24-row*30-R()*10,hp,false,kind))}
   if(w.big)G.blobs.push(mkBlob(cx,-40-Math.ceil(w.k/6)*30,w.hp*5,true));
   addText(ROAD_C,150,`الموجة ${G.wi+1} من ${G.waves.length}`,'#ffd34d',22,1.4);sfx.wave();
 }
@@ -269,7 +293,11 @@ function guardTarget(){
 
 function burst(x,y,col,n=12,sp=160){for(let i=0;i<n;i++){const a=R()*6.283,s=sp*(.3+R());G.parts.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:.4+R()*.4,max:.8,col,r:2+R()*3})}}
 function addText(x,y,t,col='#fff',size=20,life=1){G.texts.push({x,y,t,col,size,life,max:life})}
-function killBlob(i){const b=G.blobs[i];G.blobs.splice(i,1);burst(b.x,b.y,b.big?'#ff7fe0':'#8dff6b',b.big?22:10);G.coins+=b.big?4:1;sfx.pop()}
+function killBlob(i){const b=G.blobs[i];G.blobs.splice(i,1);
+  const col=b.big?'#ff7fe0':b.kind==='norm'?'#8dff6b':KINDS[b.kind==='mini'?'split':b.kind].col[0];
+  burst(b.x,b.y,col,b.big?22:10);G.coins+=b.big?4:b.kind==='mini'?0:1;sfx.pop();
+  if(b.kind==='split'){const hp=Math.max(1,Math.round(b.max*KINDS.split.childHp));
+    for(const d of [-12,12]){const m=mkBlob(b.x+d,b.y,hp,false,'mini');m.vy=b.vy*1.05;G.blobs.push(m)}}}
 function lose(n){G.n=Math.max(0,G.n-n);G.shake=.3;sfx.hurt()}
 
 /* ---------- update ---------- */
@@ -302,7 +330,9 @@ function update(dt){
   const tx=clamp(G.x,ROAD_L+14,ROAD_R-14);
   for(let i=G.blobs.length-1;i>=0;i--){
     const b=G.blobs[i];b.y+=b.vy*dt;b.flash=Math.max(0,b.flash-dt);
-    if(b.y>H*.4)b.x+=Math.sign(tx-b.x)*Math.min(Math.abs(tx-b.x),(b.big?14:24)*dt);
+    const px=b.kind==='zig'?'zx':'x';
+    if(b.y>H*.4)b[px]+=Math.sign(tx-b[px])*Math.min(Math.abs(tx-b[px]),(b.big?14:24)*dt);
+    if(b.kind==='zig')b.x=clamp(b.zx+KINDS.zig.amp*Math.sin(G.t*KINDS.zig.freq+b.ph),ROAD_L+14,ROAD_R-14);
     if(G.n>0&&b.y+b.r>=FY-12){G.blobs.splice(i,1);burst(b.x,FY-12,'#ff7b7b',14);lose(b.bite);addText(b.x,FY-30,`-${b.bite}`,'#ff7b7b',24)}
   }
 
@@ -445,14 +475,18 @@ function drawBlob(b){
   const w=Math.sin(G.t*7+b.wob)*.08;ctx.save();ctx.translate(b.x,b.y);ctx.scale(1+w,1-w);
   const g=ctx.createRadialGradient(-b.r*.35,-b.r*.4,2,0,0,b.r);
   if(b.flash>0){g.addColorStop(0,'#fff');g.addColorStop(1,'#fff')}
-  else if(b.big){g.addColorStop(0,'#ffc2f1');g.addColorStop(1,'#b0269a')}else{g.addColorStop(0,'#d2ffb8');g.addColorStop(1,'#26a845')}
+  else if(b.big){g.addColorStop(0,'#ffc2f1');g.addColorStop(1,'#b0269a')}
+  else if(b.kind==='norm'){g.addColorStop(0,'#d2ffb8');g.addColorStop(1,'#26a845')}
+  else{const c=KINDS[b.kind==='mini'?'split':b.kind].col;g.addColorStop(0,c[0]);g.addColorStop(1,c[1])}
   ctx.fillStyle=g;ctx.beginPath();ctx.arc(0,0,b.r,Math.PI,0);
   const n=5;for(let i=0;i<=n;i++){const x=b.r-i*2*b.r/n;ctx.quadraticCurveTo(x+b.r/n*.5,b.r*1.05+(i%2?3:-1),x,b.r*.8)}
   ctx.closePath();ctx.fill();
+  if(b.kind==='split'){ctx.strokeStyle='rgba(110,60,0,.7)';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(0,-b.r);ctx.lineTo(-2,-b.r*.72);ctx.lineTo(2,-b.r*.55);ctx.lineTo(0,-b.r*.4);ctx.stroke()}
+  if(b.kind==='zig'){ctx.fillStyle='rgba(255,255,255,.55)';for(const sx of [-1,1]){ctx.beginPath();ctx.moveTo(sx*b.r*.95,-b.r*.1);ctx.lineTo(sx*b.r*1.35,-b.r*.35);ctx.lineTo(sx*b.r*1.3,b.r*.15);ctx.closePath();ctx.fill()}}
   const e=b.r*.28;ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(-e,-b.r*.15,e*.8,0,6.3);ctx.arc(e,-b.r*.15,e*.8,0,6.3);ctx.fill();
   ctx.fillStyle='#16102a';ctx.beginPath();ctx.arc(-e,-b.r*.08,e*.38,0,6.3);ctx.arc(e,-b.r*.08,e*.38,0,6.3);ctx.fill();
   ctx.restore();
-  txt(Math.ceil(b.hp),b.x,b.y+b.r*.45,b.big?16:11,'#fff','#1a0c3d',3);
+  txt(Math.ceil(b.hp),b.x,b.y+b.r*.45,b.big?16:b.kind==='mini'?9:11,'#fff','#1a0c3d',3);
 }
 function drawBoss(B){
   ctx.save();ctx.translate(B.x,B.y);const w=Math.sin(G.t*3)*.05;ctx.scale(1+w,1-w);
@@ -517,7 +551,7 @@ addEventListener('keyup',e=>{if(e.key==='ArrowLeft'||e.key==='a')keys.l=false;if
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&G&&G.state==='play')togglePause(true)});
 
 /* ---------- UI ---------- */
-const screens=['menu','levels','shop','result','pause'];
+const screens=['menu','levels','shop','result','pause','reset'];
 function show(id){screens.forEach(s=>$(s).classList.toggle('hidden',s!==id));
   document.querySelectorAll('.wCoins').forEach(el=>el.textContent=save.coins);
   if(id==='levels')renderLevels();if(id==='shop')renderShop();
@@ -575,6 +609,12 @@ document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{const t=b.datas
 function soundLabel(){$('soundBtn').textContent='الصوت: '+(save.sound?'تشغيل':'إيقاف')}
 $('soundBtn').onclick=()=>{save.sound=!save.sound;persist();soundLabel();audio();beep(600,.1,'triangle',.06)};
 soundLabel();
+/* البدء من جديد: all=false يصفّر المراحل والنجوم فقط، all=true يصفّر العملات والورشة أيضاً. الصوت يبقى. */
+function resetProgress(all){save.unlocked=1;save.stars={};if(all){save.coins=0;save.up={dmg:0,rate:0,start:0}}
+  persist();audio();beep(300,.2,'triangle',.06,.6);show('levels')}
+$('resetBtn').onclick=()=>show('reset');
+$('resetLevels').onclick=()=>resetProgress(false);
+$('resetAll').onclick=()=>resetProgress(true);
 
 resize();show('menu');requestAnimationFrame(frame);
 window.__gc={get G(){return G},startLevel,update,save:()=>save,COLS,ROAD_C};
