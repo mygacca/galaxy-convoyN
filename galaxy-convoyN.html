@@ -65,7 +65,7 @@ h2{margin:0;font-size:32px;font-weight:800;text-shadow:0 3px 0 #2a0f6e}
     <div class="pill"><span class="coin"></span> <span id="hCoins">0</span></div>
   </div>
   <div id="bossBar" class="hidden"><span id="bossName">الملك الهلامي</span><div><i id="bossFill"></i></div></div>
-  <div id="hint" class="hidden">اسحب ↔ واكسر الجوائز على الجانبين<br><span style="font-size:16px;opacity:.85">ولا تدع الهلاميات تعبر الحاجز!</span></div>
+  <div id="hint" class="hidden">اسحب ↔ وحرّر ما أسرته الهلاميات<br><span style="font-size:16px;opacity:.85">ولا تدعها تعبر الحاجز!</span></div>
 
   <div id="menu" class="screen">
     <svg id="hero" viewBox="0 0 150 110" aria-hidden="true">
@@ -145,7 +145,7 @@ function persist(){try{localStorage.setItem('galaxyConvoy.v2',JSON.stringify(sav
    أحداث لعب مجهولة تُرسل إلى جدول Google Sheets عبر Apps Script (انظر analytics/README.md).
    ANALYTICS_URL فارغ = لا يُرسل شيء. GAME_VERSION يُرفع عند كل تعديل في التوازن لتُقارن البيانات بين النسخ.
    لا أسماء ولا بيانات شخصية: رقم عشوائي للجهاز (galaxyConvoy.tm) ورقم عشوائي لكل زيارة. */
-const ANALYTICS_URL='',GAME_VERSION='2026.12.28';
+const ANALYTICS_URL='',GAME_VERSION='2026.12.28.2';
 const TM={q:[],dev:'',ses:Math.random().toString(36).slice(2,10),seq:0,isNew:false};
 try{TM.dev=localStorage.getItem('galaxyConvoy.tm')||'';if(!TM.dev){TM.isNew=true;TM.dev=Math.random().toString(36).slice(2,12);localStorage.setItem('galaxyConvoy.tm',TM.dev)}}catch(e){TM.dev='nostore'}
 function track(event,data){if(TM.q.length>=100)TM.q.shift();TM.q.push(Object.assign({event,ts:Date.now(),seq:TM.seq++},data))}
@@ -242,7 +242,7 @@ function startLevel(L){
   const lv=buildLevel(L);
   G={L,waves:lv.waves,wi:0,waveT:2.2,bossHp:lv.bossHp,bossT:-1,n:2+save.up.start,x:ROAD_C,
      dmg:1+save.up.dmg*.5,rate:3+save.up.rate*.45,spread:false,fireT:.2,
-     bullets:[],blobs:[],boss:null,guards:[],parts:[],texts:[],coins:0,ovf:0,t:0,state:'play',endT:0,shake:0,hintT:4.5,shown:false,
+     bullets:[],blobs:[],boss:null,guards:[],parts:[],texts:[],fly:[],coins:0,ovf:0,t:0,state:'play',endT:0,shake:0,hintT:4.5,shown:false,
      stack:{side:lv.stackSide,broken:0,items:[]},cap:{side:1-lv.stackSide,opened:0,item:null,respawn:0}};
   refillStack(false);newCap();
   const wd=worldOf(L);addText(ROAD_C,H*.26,wd.name,wd.title,18,2.2);addText(ROAD_C,H*.26+32,lvInfo(L).name,'#fff',30,2.2);
@@ -265,16 +265,17 @@ function stackHp(i){return Math.round((6+G.L*4)*Math.pow(1.3,i))}
 function stackY(i){return STACKY-i*STEP+G.stack.items[i].off}
 function refillStack(drop){const s=G.stack;
   while(s.items.length<5){const idx=s.broken+s.items.length,hp=stackHp(idx),q=R();
-    s.items.push({v:q<.2?3:q<.45?1:2,hp,max:hp,flash:0,off:drop?-STEP:0})}}
+    s.items.push({v:q<.2?3:q<.45?1:2,hp,max:hp,flash:0,off:drop?-STEP:0,cracks:mkCracks(idx,80,40,5,4)})}}
 function newCap(){const c=G.cap,kinds=['dmg','rate','guard','spread'];
   let k=c.opened===0?'guard':kinds[Math.floor(R()*kinds.length)];
   if(k==='spread'&&G.spread)k='rate';if(k==='guard'&&G.guards.length>=2)k='dmg';
-  const hp=Math.round((60+G.L*30)*Math.pow(2.2,c.opened));c.item={k,hp,max:hp,flash:0,appear:0}}
+  const hp=Math.round((60+G.L*30)*Math.pow(2.2,c.opened));c.item={k,hp,max:hp,flash:0,appear:0,cracks:mkCracks(500+c.opened,84,116,7,5)}}
 function breakStack(){
-  const s=G.stack,it=s.items.shift(),col=COLS[s.side];
+  const s=G.stack,it=s.items.shift(),col=COLS[s.side],y0=STACKY+it.off;
   const a=Math.min(MAXN,G.n+it.v)-G.n;G.n+=a;s.broken++;G.coins+=1;
   G.ovf+=(it.v-a)*OVERFLOW_COIN;const c=Math.floor(G.ovf+1e-9);G.ovf-=c;G.coins+=c; // المركبات الزائدة عن MAXN تصير عملات
-  burst(col.cx,STACKY,'#7fe9ff',18,200);sfx.block();
+  shards(col.cx,y0,80,40,16);sfx.block();
+  for(let j=0;j<it.v;j++){const p=frozenPos(col.cx,y0-5,it.v,j);if(j<a)flyRover(p.x,p.y,j*.08);else burst(p.x,p.y,'#ffd34d',6,60)}
   if(a>0)addText(col.cx,STACKY-14,`‎+${a}`,'#9ff3ff',30);
   if(c)addText(col.cx,STACKY+(a>0?14:-14),`عملة ‎+${c}`,'#ffd34d',20);else if(!a)addText(col.cx,STACKY-14,'القافلة مكتملة','#ffd34d',18);
   s.items.forEach(o=>o.off-=STEP);refillStack(true);
@@ -282,15 +283,39 @@ function breakStack(){
 const CAPNAME={guard:'حارس',dmg:'قوة النيران',rate:'سرعة الإطلاق',spread:'طلقات ثلاثية'};
 function openCap(){
   const c=G.cap,it=c.item,col=COLS[c.side];c.item=null;c.opened++;c.respawn=1.2;G.coins+=3;
-  burst(col.cx,CAPY,'#9ff3ff',30,260);burst(col.cx,CAPY,'#ffd34d',14,180);sfx.cap();G.shake=.15;
+  shards(col.cx,CAPY,84,116,26);burst(col.cx,CAPY,'#ffd34d',10,120);sfx.cap();
+  if(it.k!=='guard')flyIcon(it.k,col.cx,CAPY+4);
   if(it.k==='guard'){
     const near=c.side?ROAD_R-16:ROAD_L+16,far=c.side?ROAD_L+16:ROAD_R-16;
-    G.guards.push({x:G.guards.length?far:near,y:FY-42,cd:.6,ang:-Math.PI/2,appear:0});
+    // fx,fy: يطير الحارس من الكبسولة إلى موقعه خلال appear (نصف ثانية)، وأول طلقة له بعد 0.6 ثانية كما كانت
+    G.guards.push({x:G.guards.length?far:near,y:FY-42,cd:.6,ang:-Math.PI/2,appear:0,fx:col.cx,fy:CAPY+4});
     addText(col.cx,CAPY,'انضمّ حارس!','#9ff3ff',22);
   }else if(it.k==='dmg'){G.dmg*=1.2;addText(col.cx,CAPY,'قوة النيران ↑','#ffb36b',22)}
   else if(it.k==='rate'){G.rate*=1.12;addText(col.cx,CAPY,'سرعة الإطلاق ↑','#ffe66b',22)}
   else{G.spread=true;addText(col.cx,CAPY,'طلقات ثلاثية!','#ff9be6',22)}
 }
+
+/* ---------- التحرير: شكل الاكتساب ----------
+   الجوائز لا تُعامَل كالأعداء: لا وميض أبيض ولا انفجار ولا هزّة.
+   الإصابة تشقّق البلّورة، والتحرير يكسرها شظايا، والمحرَّر يطير إلى القافلة.
+   كله زينة: عدد المركبات والترقيات يتغيّر لحظة التحرير كما كان. */
+function mkCracks(seed,w,h,n,segs){const r=rng(seed*7919+101),out=[];
+  for(let i=0;i<n;i++){let x=(r()-.5)*w*.55,y=h/2-3,a=-Math.PI/2+(r()-.5)*1.7;const p=[[x,y]];
+    for(let k=0;k<segs;k++){const L=h*(.12+r()*.16);a+=(r()-.5)*1.1;x=clamp(x+Math.cos(a)*L,-w/2+3,w/2-3);y=clamp(y+Math.sin(a)*L,-h/2+3,h/2-3);p.push([x,y])}
+    out.push(p)}
+  return out}
+function shards(x,y,w,h,n){for(let i=0;i<n;i++)G.parts.push({x:x+(R()-.5)*w,y:y+(R()-.5)*h,vx:(R()-.5)*170,vy:-40-R()*150,g:560,
+  life:.45+R()*.35,max:.8,col:R()<.5?'#f2feff':'#aee9ff',r:1.2+R()*2.2})}
+function frozenPos(cx,y,v,j){return{x:cx-12+(j-(v-1)/2)*13,y}}
+function flyRover(x,y,delay){G.fly.push({k:'rover',x0:x,y0:y,t:-delay,d:.55})}
+function flyIcon(ic,x,y){G.fly.push({k:'icon',ic,x0:x,y0:y,t:0,d:.6})}
+const easeIO=t=>t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;
+/* المركبات الطائرة تشغل آخر مواقع القافلة: تُخفى هناك حتى تصل، فتظهر في مكانها */
+function hiddenRovers(){let n=0;for(const f of G.fly)if(f.k==='rover')n++;return Math.max(0,Math.min(n,G.n-1))}
+function flyTargets(){const pos=roverPos(),hid=hiddenRovers(),out=new Map();let j=0;
+  for(const f of G.fly){if(f.k==='rover'){out.set(f,j<hid?pos[G.n-hid+j]:{x:G.x,y:FY});j++}else out.set(f,{x:G.x,y:FY})}
+  return out}
+function flyPos(f,t){const e=easeIO(clamp(f.t/f.d,0,1));return{x:f.x0+(t.x-f.x0)*e,y:f.y0+(t.y-f.y0)*e-Math.sin(Math.PI*e)*55,e}}
 
 /* enemies */
 /* kind: 'norm' عادية، 'zig' متعرّجة، 'split' منقسمة، 'mini' نصف منقسمة */
@@ -323,7 +348,7 @@ function splitBoss(){const B=G.boss,T=BOSSES.twin,o=B.bodies[0],h=o.hp/2;B.split
   burst(o.x,o.y,'#ffb36b',40,280);sfx.boss();G.shake=.25;addText(ROAD_C,H*.3,'انقسم إلى توأمين!','#ffbe7a',24,1.6)}
 
 function fire(){
-  const pos=roverPos(),shooters=pos.slice(0,10),per=G.dmg*G.n/shooters.length;
+  const pos=roverPos().slice(0,G.n-hiddenRovers()),shooters=pos.slice(0,10),per=G.dmg*G.n/shooters.length;
   for(const p of shooters){
     G.bullets.push({x:p.x,y:p.y-14,vx:0,vy:-640,dmg:per});
     if(G.spread){G.bullets.push({x:p.x,y:p.y-14,vx:-110,vy:-620,dmg:per*.6});G.bullets.push({x:p.x,y:p.y-14,vx:110,vy:-620,dmg:per*.6})}
@@ -401,7 +426,9 @@ function update(dt){
     $('bossFill').style.width=(100*B.hp/B.max)+'%';$('bossBar').classList.toggle('shield',B.shield);
   }
 
-  for(let i=G.parts.length-1;i>=0;i--){const p=G.parts[i];p.life-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=.96;p.vy*=.96;if(p.life<=0)G.parts.splice(i,1)}
+  for(let i=G.parts.length-1;i>=0;i--){const p=G.parts[i];p.life-=dt;if(p.g)p.vy+=p.g*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=.96;p.vy*=.96;if(p.life<=0)G.parts.splice(i,1)}
+  if(G.fly.length){const T=flyTargets();for(let i=G.fly.length-1;i>=0;i--){const f=G.fly[i];f.t+=dt;
+    if(f.t>=f.d){const t=T.get(f);G.fly.splice(i,1);if(G.n>0)burst(t.x,t.y,f.k==='rover'?'#bff8ff':'#ffd34d',f.k==='rover'?5:12,f.k==='rover'?60:110)}}}
   for(let i=G.texts.length-1;i>=0;i--){const t=G.texts[i];t.life-=dt;t.y-=40*dt;if(t.life<=0)G.texts.splice(i,1)}
 
   if(G.state==='play'){
@@ -428,7 +455,7 @@ function hit(b){
     if(dx*dx+dy*dy<rr*rr){o.hp-=b.dmg;o.flash=.06;if(o.hp<=0)killBlob(i);return true}}
   if(b.g)return false;
   const s=G.stack,col=COLS[s.side];
-  if(s.items.length&&b.x>col.x0&&b.x<col.x1&&b.y<stackY(0)+20){const it=s.items[0];it.hp-=b.dmg;it.flash=.06;if(it.hp<=0)breakStack();return true}
+  if(s.items.length&&b.x>col.x0&&b.x<col.x1&&b.y<stackY(0)+20){const it=s.items[0];it.hp-=b.dmg;it.flash=.06;if(R()<.12)burst(b.x,b.y,'#e4fbff',2,80);if(it.hp<=0)breakStack();return true}
   const c=G.cap,cc=COLS[c.side];
   if(c.item&&c.item.appear>.6&&b.x>cc.x0&&b.x<cc.x1&&b.y<CAPY+58){c.item.hp-=b.dmg;c.item.flash=.06;if(R()<.1)burst(b.x,b.y,'#d8fbff',2,90);if(c.item.hp<=0)openCap();return true}
   return false;
@@ -462,9 +489,9 @@ function drawBg(dt){
   ctx.shadowColor='#ff6bd6';ctx.shadowBlur=12;ctx.strokeStyle=`rgba(255,120,220,${pulse})`;ctx.lineWidth=4;ctx.setLineDash([12,8]);
   ctx.beginPath();ctx.moveTo(ROAD_L,FY-12);ctx.lineTo(ROAD_R,FY-12);ctx.stroke();ctx.setLineDash([]);ctx.shadowBlur=0;
 }
-function drawRover(x,y){
-  ctx.save();ctx.translate(x,y);ctx.scale(.9,.9);
-  ctx.fillStyle=`rgba(80,220,255,${.35+R()*.3})`;ctx.beginPath();ctx.ellipse(0,12,8,4,0,0,6.3);ctx.fill();
+function drawRover(x,y,s=1,frozen=false){
+  ctx.save();ctx.translate(x,y);ctx.scale(.9*s,.9*s);
+  if(!frozen){ctx.fillStyle=`rgba(80,220,255,${.35+R()*.3})`;ctx.beginPath();ctx.ellipse(0,12,8,4,0,0,6.3);ctx.fill()}
   const g=ctx.createLinearGradient(0,-6,0,10);g.addColorStop(0,'#aaf6ff');g.addColorStop(1,'#1fa6b8');
   ctx.fillStyle=g;ctx.strokeStyle='#0d3a4a';ctx.lineWidth=2;rr(-10,-5,20,14,6);ctx.fill();ctx.stroke();
   ctx.fillStyle='#eafcff';rr(-2.5,-16,5,12,2);ctx.fill();ctx.stroke();
@@ -494,16 +521,27 @@ function drawIcon(k,x,y){
 }
 function drawStack(){
   const s=G.stack,col=COLS[s.side];
-  for(let i=s.items.length-1;i>=0;i--){const it=s.items[i],y=stackY(i),top=i===0;
+  for(let i=s.items.length-1;i>=0;i--){const it=s.items[i],y=stackY(i),top=i===0,x0=col.cx-40;
     ctx.save();ctx.globalAlpha=top?1:.8-i*.08;
-    const g=ctx.createLinearGradient(0,y-20,0,y+20);
-    if(it.flash>0){g.addColorStop(0,'#fff');g.addColorStop(1,'#dffaff')}else{g.addColorStop(0,'#bff4ff');g.addColorStop(1,'#2a8fc4')}
-    ctx.fillStyle=g;ctx.strokeStyle='#e8fdff';ctx.lineWidth=2;rr(col.cx-40,y-20,80,40,10);ctx.fill();ctx.stroke();
-    ctx.fillStyle='rgba(255,255,255,.35)';rr(col.cx-34,y-16,26,8,4);ctx.fill();
-    if(top){txt(`‎+${it.v}`,col.cx,y-6,20,'#fff','#0d3a5a',4);txt(Math.ceil(it.hp),col.cx,y+11,13,'#ffd34d','#0d2a3a',3)}
-    else txt(`‎+${it.v}`,col.cx,y,18,'#fff','#0d3a5a',4);
+    const g=ctx.createLinearGradient(0,y-20,0,y+20);g.addColorStop(0,'rgba(205,246,255,.8)');g.addColorStop(1,'rgba(60,150,210,.75)');
+    ctx.fillStyle=g;rr(x0,y-20,80,40,10);ctx.fill();
+    for(let j=0;j<it.v;j++){const p=frozenPos(col.cx,top?y-5:y,it.v,j);drawRover(p.x,p.y,.5,true)}
+    ctx.fillStyle='rgba(225,250,255,.3)';rr(x0,y-20,80,40,10);ctx.fill();
+    ctx.fillStyle='rgba(255,255,255,.5)';rr(col.cx-34,y-16,24,5,2.5);ctx.fill();
+    if(top&&it.hp<it.max){ctx.save();rr(x0,y-20,80,40,10);ctx.clip();ctx.translate(col.cx,y);drawCracks(it.cracks,1-it.hp/it.max);ctx.restore()}
+    ctx.strokeStyle=it.flash>0?'#fff':'#e8fdff';ctx.lineWidth=it.flash>0?3.4:2;rr(x0,y-20,80,40,10);ctx.stroke();
+    if(top){txt(`‎+${it.v}`,col.cx+25,y-5,19,'#fff','#0d3a5a',4);txt(Math.ceil(it.hp),col.cx,y+12,12,'#ffd34d','#0d2a3a',3)}
+    else txt(`‎+${it.v}`,col.cx+25,y,17,'#fff','#0d3a5a',4);
     ctx.restore()}
-  txt('مركبات',col.cx,STACKY+38,13,'#bff4ff','#0d2a3a',3);
+  txt('مركبات أسيرة',col.cx,STACKY+38,13,'#bff4ff','#0d2a3a',3);
+}
+/* شقوق البلّورة تتّسع مع الضرر: frac من 0 (سليمة) إلى 1 */
+function drawCracks(paths,frac){let total=0;for(const p of paths)total+=p.length-1;
+  let show=Math.floor(clamp(frac,0,1)*total+1e-6);if(!show)return;
+  ctx.lineCap='round';ctx.lineJoin='round';
+  for(const pass of [[2.8,'rgba(16,60,96,.35)'],[1.3,'rgba(255,255,255,.92)']]){let left=show;ctx.lineWidth=pass[0];ctx.strokeStyle=pass[1];
+    for(const p of paths){if(left<=0)break;ctx.beginPath();ctx.moveTo(p[0][0],p[0][1]);
+      for(let k=1;k<p.length&&left>0;k++,left--)ctx.lineTo(p[k][0],p[k][1]);ctx.stroke()}}
 }
 function drawCap(){
   const c=G.cap,col=COLS[c.side];
@@ -511,13 +549,12 @@ function drawCap(){
   if(!c.item)return;const it=c.item,s=.3+.7*it.appear;
   ctx.save();ctx.translate(col.cx,CAPY);ctx.scale(s,s);
   ctx.shadowColor='#8ff0ff';ctx.shadowBlur=18;
-  const g=ctx.createLinearGradient(0,-58,0,58);
-  if(it.flash>0){g.addColorStop(0,'rgba(255,255,255,.95)');g.addColorStop(1,'rgba(220,250,255,.9)')}
-  else{g.addColorStop(0,'rgba(200,250,255,.75)');g.addColorStop(1,'rgba(60,150,220,.55)')}
+  const g=ctx.createLinearGradient(0,-58,0,58);g.addColorStop(0,'rgba(200,250,255,.75)');g.addColorStop(1,'rgba(60,150,220,.55)');
   ctx.fillStyle=g;rr(-42,-58,84,116,30);ctx.fill();ctx.shadowBlur=0;
-  ctx.strokeStyle='#effdff';ctx.lineWidth=2.5;ctx.stroke();
   drawIcon(it.k,0,4);
   ctx.fillStyle='rgba(255,255,255,.4)';rr(-32,-50,12,40,6);ctx.fill();
+  if(it.hp<it.max){ctx.save();rr(-42,-58,84,116,30);ctx.clip();drawCracks(it.cracks,1-it.hp/it.max);ctx.restore()}
+  ctx.strokeStyle=it.flash>0?'#fff':'#effdff';ctx.lineWidth=it.flash>0?4.5:2.5;rr(-42,-58,84,116,30);ctx.stroke();
   ctx.restore();
   txt(Math.ceil(it.hp),col.cx,CAPY-36,22);
   const lab=CAPNAME[it.k];ctx.font=`800 12px ${FONT}`;const tw=ctx.measureText(lab).width+14;
@@ -579,9 +616,13 @@ function draw(dt){
     ctx.fillStyle='#9ff3ff';ctx.shadowColor='#5ff0ff';
     for(const b of G.bullets)if(b.g){ctx.beginPath();ctx.arc(b.x,b.y,4.5,0,6.3);ctx.fill()}
     ctx.shadowBlur=0;
-    for(const g of G.guards)drawGuardShape(g.x,g.y,g.ang,.4+.6*g.appear);
-    if(G.n>0){const pos=roverPos();for(let i=pos.length-1;i>=0;i--)drawRover(pos[i].x,pos[i].y);
-      const by=FY+Math.ceil(G.n/5)*SP+2;ctx.fillStyle='rgba(10,4,30,.75)';rr(G.x-26,by,52,22,11);ctx.fill();txt('×'+G.n,G.x,by+11,17,'#9ff3ff','#0d3a4a',3)}
+    for(const g of G.guards){let x=g.x,y=g.y,k=.4+.6*g.appear;
+      if(g.fx!==undefined&&g.appear<1){const e=easeIO(g.appear);x=g.fx+(g.x-g.fx)*e;y=g.fy+(g.y-g.fy)*e-Math.sin(Math.PI*e)*60;k=.55+.45*e}
+      drawGuardShape(x,y,g.ang,k)}
+    if(G.n>0){const hid=hiddenRovers(),pos=roverPos().slice(0,G.n-hid);for(let i=pos.length-1;i>=0;i--)drawRover(pos[i].x,pos[i].y);
+      const by=FY+Math.ceil(G.n/5)*SP+2;ctx.fillStyle='rgba(10,4,30,.75)';rr(G.x-26,by,52,22,11);ctx.fill();txt('×'+(G.n-hid),G.x,by+11,17,'#9ff3ff','#0d3a4a',3);
+      const T=flyTargets();for(const f of G.fly){if(f.t<0){if(f.k==='rover')drawRover(f.x0,f.y0,.5,true);continue}
+        const p=flyPos(f,T.get(f));if(f.k==='rover')drawRover(p.x,p.y,.5+.5*p.e);else{ctx.save();ctx.translate(p.x,p.y);ctx.scale(.75-.35*p.e,.75-.35*p.e);drawIcon(f.ic,0,0);ctx.restore()}}}
     for(const p of G.parts){ctx.globalAlpha=Math.max(0,p.life/p.max);ctx.fillStyle=p.col;ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,6.3);ctx.fill()}
     ctx.globalAlpha=1;
     for(const t of G.texts){ctx.globalAlpha=Math.min(1,t.life/t.max*2);txt(t.t,t.x,t.y,t.size,t.col)}
