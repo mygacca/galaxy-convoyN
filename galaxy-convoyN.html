@@ -52,6 +52,7 @@ h2{margin:0;font-size:32px;font-weight:800;text-shadow:0 3px 0 #2a0f6e}
 .shopItem button:disabled{filter:grayscale(1);opacity:.5}
 .stars{font-size:42px;letter-spacing:6px;color:#4a3a7a}.stars .on{color:var(--gold);text-shadow:0 0 14px rgba(255,211,77,.7)}
 .small{font-size:13px;opacity:.65;max-width:320px}
+.note{font-size:18px;line-height:1.6;max-width:330px}
 </style>
 </head>
 <body>
@@ -83,7 +84,10 @@ h2{margin:0;font-size:32px;font-weight:800;text-shadow:0 3px 0 #2a0f6e}
       <button class="btn alt" id="shopBtn" style="min-width:140px">الورشة</button>
       <button class="btn ghost" id="soundBtn" style="min-width:110px">الصوت: تشغيل</button>
     </div>
-    <button class="btn ghost" id="resetBtn" style="min-width:0;font-size:15px;padding:6px 18px">البدء من جديد</button>
+    <div class="row">
+      <button class="btn ghost" id="resetBtn" style="min-width:0;font-size:15px;padding:6px 18px">البدء من جديد</button>
+      <button class="btn ghost hidden" id="statsBtn" style="min-width:0;font-size:15px;padding:6px 18px">الإحصاءات: إيقاف</button>
+    </div>
     <div class="small">لعبة أصلية مستوحاة من نوع ألعاب «الممرّ والقافلة»؛ كل رسوماتها وشخصياتها وأسمائها مصمّمة خصيصاً.</div>
   </div>
 
@@ -108,6 +112,14 @@ h2{margin:0;font-size:32px;font-weight:800;text-shadow:0 3px 0 #2a0f6e}
     <div class="wallet">+<span class="coin"></span> <span id="rCoins">0</span></div>
     <button class="btn" id="rMain">التالية</button>
     <div class="row"><button class="btn ghost" id="rRetry">إعادة</button><button class="btn ghost" data-go="levels">المراحل</button><button class="btn ghost" data-go="shop">الورشة</button></div>
+  </div>
+
+  <div id="consent" class="screen hidden">
+    <h2>إحصاءات اللعب</h2>
+    <div class="note">نجمع معلومات عن لعبك فقط، مثل المراحل التي تلعبها ونتائجها ومدّتها، لنجعل اللعبة أفضل.</div>
+    <div class="note">لا نجمع اسمك ولا أي شيء يدلّ عليك. تُحفظ في جدول خاص بصاحب اللعبة عبر Google.</div>
+    <div class="row"><button class="btn" id="consentYes" style="min-width:140px">موافق</button><button class="btn alt" id="consentNo" style="min-width:140px">لا أرغب</button></div>
+    <div class="small">يمكنك تغيير اختيارك من الشاشة الرئيسية.</div>
   </div>
 
   <div id="reset" class="screen hidden">
@@ -142,27 +154,58 @@ try{const s=JSON.parse(localStorage.getItem('galaxyConvoy.v2'));if(s)save=Object
 function persist(){try{localStorage.setItem('galaxyConvoy.v2',JSON.stringify(save))}catch(e){}}
 
 /* ---------- analytics ----------
-   أحداث لعب مجهولة تُرسل إلى جدول Google Sheets عبر Apps Script (انظر analytics/README.md).
+   أحداث لعب مجهولة تُرسل إلى جدول Google Sheets عبر Apps Script (انظر analytics/README.md)، بعد موافقة اللاعب فقط.
+   قبل الموافقة، أو بعد الرفض أو الإيقاف: لا يُجمع شيء ولا يُرسل، ولا يُحفظ رقم للجهاز.
    ANALYTICS_URL فارغ، أو الصفحة ليست على https = لا يُرسل شيء. GAME_VERSION يُرفع عند كل تعديل في التوازن لتُقارن البيانات بين النسخ.
    لا أسماء ولا بيانات شخصية: رقم عشوائي للجهاز (galaxyConvoy.tm) ورقم عشوائي لكل زيارة. */
 const ANALYTICS_URL='https://script.google.com/macros/s/AKfycbykkkLVRPPaa2irN_rL1NTmEoOFVlJGY2Iae0ZFXHpYrmQ-DYQzW31JVgY30VC794ly/exec',GAME_VERSION='2026.12.28.3';
 // يُرسل من النسخة المنشورة (https) فقط: فتح الملف محلياً أو تشغيله على localhost أو في الاختبارات لا يرسل شيئاً إلى الجدول
 const TM_LIVE=!!ANALYTICS_URL&&location.protocol==='https:';
-const TM={q:[],dev:'',ses:Math.random().toString(36).slice(2,10),seq:0,isNew:false};
-try{TM.dev=localStorage.getItem('galaxyConvoy.tm')||'';if(!TM.dev){TM.isNew=true;TM.dev=Math.random().toString(36).slice(2,12);localStorage.setItem('galaxyConvoy.tm',TM.dev)}}catch(e){TM.dev='nostore'}
-function track(event,data){if(TM.q.length>=100)TM.q.shift();TM.q.push(Object.assign({event,ts:Date.now(),seq:TM.seq++},data))}
-function flushTM(){if(!TM_LIVE||!TM.q.length)return;
-  const body=JSON.stringify({v:GAME_VERSION,d:TM.dev,s:TM.ses,ev:TM.q.splice(0)});
-  try{if(navigator.sendBeacon&&navigator.sendBeacon(ANALYTICS_URL,new Blob([body],{type:'text/plain'})))return}catch(e){}
-  try{fetch(ANALYTICS_URL,{method:'POST',mode:'no-cors',keepalive:true,headers:{'Content-Type':'text/plain'},body})}catch(e){}}
-function tmUp(){return{up_dmg:save.up.dmg,up_rate:save.up.rate,up_start:save.up.start,wallet:save.coins,unlocked:save.unlocked}}
-/* لقطة من المرحلة الجارية عند انتهائها أو تركها: result = won | lost | quit | restart | leave */
-function tmLevel(result,extra){const B=G.boss,t=G.endAt!==undefined?G.endAt:G.t; // endAt: لحظة الفوز أو الخسارة لا لحظة ظهور الشاشة
-  track(result==='leave'?'leave':'level_end',Object.assign({level:G.L,world:lvInfo(G.L).w+1,result,seconds:+t.toFixed(1),
-    boss_seconds:B?+(t-G.bossAt).toFixed(1):'',vehicles:G.n,vehicles_max:G.nMax,wave:G.wi,waves:G.waves.length,
-    boss:B?B.type:'',boss_left_pct:B?Math.round(100*Math.max(0,B.hp)/B.max):'',boss_shield:G.endShield!==undefined?G.endShield:B?+B.shield:'',boss_split:B?+B.split:'',
-    cause:result==='lost'?G.cause||'blobs':'',coins_earned:G.coins,caps:G.cap.opened,stacks:G.stack.broken,gems:G.gemGot,gems_missed:G.gemMiss,gems_bad:G.gemBad},tmUp(),extra));
+const rid=n=>(Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2)).slice(0,n);
+const TM={on:false,q:[],dev:'',ses:'',seq:0,errs:[]};
+// نوع النظام فقط (لا طراز الجهاز ولا المتصفح). آيباد يعرّف نفسه على أنه ماك، فيُعرف باللمس
+const OS=(u=>/android/i.test(u)?'android':/iphone|ipad|ipod/i.test(u)||/mac/i.test(u)&&navigator.maxTouchPoints>1?'ios':'desktop')(navigator.userAgent);
+let consent='';try{consent=localStorage.getItem('galaxyConvoy.consent')||''}catch(e){} // '' لم يُسأل بعد | yes | no
+function track(event,data){if(!TM.on)return;if(TM.q.length>=100)TM.q.shift();TM.q.push(Object.assign({event,ts:Date.now(),seq:TM.seq++},data))}
+function flushTM(){while(TM.on&&TM.q.length){
+  const body=JSON.stringify({v:GAME_VERSION,d:TM.dev,s:TM.ses,o:OS,ev:TM.q.splice(0,40)});
+  try{if(navigator.sendBeacon&&navigator.sendBeacon(ANALYTICS_URL,new Blob([body],{type:'text/plain'})))continue}catch(e){}
+  try{fetch(ANALYTICS_URL,{method:'POST',mode:'no-cors',keepalive:true,headers:{'Content-Type':'text/plain'},body}).catch(()=>{})}catch(e){}}}
+function tmStart(agreed){if(!TM_LIVE||TM.on)return;
+  TM.on=true;TM.ses=rid(8);TM.seq=0;let item='returning';
+  try{TM.dev=localStorage.getItem('galaxyConvoy.tm')||'';if(!TM.dev){item='new';TM.dev=rid(10);localStorage.setItem('galaxyConvoy.tm',TM.dev)}}catch(e){TM.dev='nostore'}
+  if(agreed)track('consent',{item:'yes'});
+  track('open',Object.assign({platform:matchMedia('(pointer:coarse)').matches?'touch':'mouse',screen:innerWidth+'x'+innerHeight,item,stars:Object.values(save.stars).reduce((a,b)=>a+b,0)},tmUp()));
   flushTM()}
+/* الرفض لا يُرسل: من لا يرغب لا يصل عنه شيء، ولا حتى رفضه */
+function setConsent(yes){consent=yes?'yes':'no';try{localStorage.setItem('galaxyConvoy.consent',consent)}catch(e){}
+  if(yes)tmStart(true);else{TM.on=false;TM.q.length=0;TM.dev='';try{localStorage.removeItem('galaxyConvoy.tm')}catch(e){}}}
+function tmUp(){return{up_dmg:save.up.dmg,up_rate:save.up.rate,up_start:save.up.start,wallet:save.coins,unlocked:save.unlocked}}
+/* أعداد المرحلة الجارية (G.st). تُعدّ فقط ولا تؤثر في اللعب.
+   pt: النقاط [الملتقطة، الضائعة] للزرقاء v والذهبية c والهاربة flee والحمراء x. curve: حجم القافلة عند البداية ثم كل 10 ثوانٍ */
+function tmStats(n){const z=()=>({norm:0,zig:0,split:0,mini:0,big:0});
+  return{id:rid(8),kill:z(),leak:z(),waveLeak:[],bossLeak:0,lost:0,freed:0,up:{dmg:0,rate:0,spread:0},pt:{v:[0,0],c:[0,0],flee:[0,0],x:[0,0]},off:0,curve:[n],atBoss:'',leaves:0,fr:0,ft:0,wf:0,wt:0,low:0}}
+const tmKind=b=>b.big?'big':b.kind,tmPt=g=>G.st.pt[g.val<0?'x':g.flee?'flee':g.t];
+function tmLeak(b){const s=G.st;s.leak[tmKind(b)]++;if(G.boss)s.bossLeak++;else s.waveLeak[G.wi-1]=(s.waveLeak[G.wi-1]||0)+1}
+// الإطارات في الثانية: المتوسط، وأبطأ ثانية. فجوة أطول من ثانية تعني عودة من توقف فلا تُحسب
+function tmFrame(ms){const s=G.st;if(ms<=0||ms>1000){s.wf=s.wt=0;return}
+  s.fr++;s.ft+=ms;s.wf++;s.wt+=ms;if(s.wt>=1000){const f=s.wf*1000/s.wt;if(!s.low||f<s.low)s.low=f;s.wf=s.wt=0}}
+/* صف المحاولة في ورقة levels: result = won | lost | quit | restart | leave. الترك بإخفاء الصفحة (leave) يُستبدل في الجدول بالنتيجة إن عاد اللاعب وأكمل */
+function tmLevel(result,extra){if(!TM.on)return;
+  const B=G.boss,s=G.st,P=s.pt,t=G.endAt!==undefined?G.endAt:G.t,sum=o=>Object.values(o).reduce((a,b)=>a+b,0); // endAt: لحظة الفوز أو الخسارة لا لحظة ظهور الشاشة
+  if(result==='leave'){s.leaves++;track('leave',{attempt:s.id,level:G.L,wave:G.wi,seconds:+t.toFixed(1)})}
+  const row={attempt:s.id,level:G.L,world:lvInfo(G.L).w+1,result,seconds:+t.toFixed(1),cause:result==='lost'?G.cause||'blobs':'',coins_earned:G.coins,wave:G.wi,waves:G.waves.length,
+    leaked:sum(s.leak),leaks_by_wave:Array.from({length:G.wi},(_,i)=>s.waveLeak[i]||0).join(',')+(B?'/'+s.bossLeak:''),vehicles_lost:s.lost,
+    points_caught:P.v[0]+P.c[0]+P.flee[0],points_missed:P.v[1]+P.c[1]+P.flee[1],blue_caught:P.v[0],blue_missed:P.v[1],gold_caught:P.c[0],gold_missed:P.c[1],flee_caught:P.flee[0],flee_missed:P.flee[1],red_caught:P.x[0],red_avoided:P.x[1],
+    vehicles:G.n,vehicles_max:G.nMax,vehicles_gained:s.freed,curve:s.curve.join(','),stacks:G.stack.broken,caps:G.cap.opened,guards:G.guards.length,got_dmg:s.up.dmg,got_rate:s.up.rate,got_spread:s.up.spread,
+    boss:B?B.type:'',boss_vehicles:s.atBoss,boss_seconds:B?+(t-G.bossAt).toFixed(1):'',boss_left_pct:B?Math.round(100*Math.max(0,B.hp)/B.max):'',boss_shield:G.endShield!==undefined?G.endShield:B?+B.shield:'',boss_split:B?+B.split:'',
+    off_road_pct:G.t?Math.round(100*s.off/t):0,leaves:s.leaves,fps_avg:s.ft?Math.round(s.fr*1000/s.ft):'',fps_low:s.low?Math.round(s.low):''};
+  for(const k in s.kill){row['kills_'+k]=s.kill[k];row['leaked_'+k]=s.leak[k]}
+  track('level_end',Object.assign(row,tmUp(),extra));flushTM()}
+/* أخطاء البرمجة في صفحة اللعبة نفسها (لا أخطاء إضافات المتصفح): رسالة مختصرة وموضعها، 5 مختلفة على الأكثر في الزيارة */
+addEventListener('error',e=>{const page=u=>String(u||'').split(/[?#]/)[0];if(!TM.on||!e.message||page(e.filename)!==page(location.href))return;
+  const message=`${String(e.message).slice(0,150)} @${e.lineno}:${e.colno}`;if(TM.errs.length>=5||TM.errs.includes(message))return;
+  TM.errs.push(message);track('error',{message,level:G?G.L:''});flushTM()});
 
 /* ---------- audio ---------- */
 let AC=null,lastShot=0,lastGem=0;
@@ -255,7 +298,7 @@ function startLevel(L){
   const lv=buildLevel(L);
   G={L,waves:lv.waves,wi:0,waveT:2.2,bossHp:lv.bossHp,bossT:-1,n:2+save.up.start,x:ROAD_C,
      dmg:1+save.up.dmg*.5,rate:3+save.up.rate*.45,spread:false,fireT:.2,
-     bullets:[],blobs:[],boss:null,guards:[],parts:[],texts:[],fly:[],gems:[],gemT:.8,gemGot:0,gemMiss:0,gemBad:0,coins:0,ovf:0,t:0,state:'play',endT:0,shake:0,hintT:4.5,shown:false,
+     bullets:[],blobs:[],boss:null,guards:[],parts:[],texts:[],fly:[],gems:[],gemT:.8,coins:0,ovf:0,t:0,state:'play',endT:0,shake:0,hintT:4.5,shown:false,
      stack:{side:lv.stackSide,broken:0,items:[]},cap:{side:1-lv.stackSide,opened:0,item:null,respawn:0,bank:0}};
   refillStack(false);newCap();
   const wd=worldOf(L);addText(ROAD_C,H*.26,wd.name,wd.title,18,2.2);addText(ROAD_C,H*.26+32,lvInfo(L).name,'#fff',30,2.2);
@@ -265,7 +308,7 @@ function startLevel(L){
   paused=false;
   show(null);$('hud').classList.remove('hidden');$('hint').classList.remove('hidden');$('bossBar').classList.add('hidden');
   $('hLvl').textContent=L;
-  G.nMax=G.n;G.bossAt=0;track('level_start',Object.assign({level:L,world:lvInfo(L).w+1,stars:save.stars[L]||0},tmUp()));
+  G.nMax=G.n;G.bossAt=0;G.st=tmStats(G.n);
 }
 
 /* formation */
@@ -286,7 +329,7 @@ function newCap(){const c=G.cap,kinds=['dmg','rate','guard','spread'];
   c.item={k,need:cNeed(c.opened),got:c.bank,flash:0,appear:0,cracks:mkCracks(500+c.opened,84,116,7,5)};c.bank=0}
 function breakStack(){
   const s=G.stack,it=s.items.shift(),col=COLS[s.side],y0=STACKY+it.off;
-  const a=Math.min(MAXN,G.n+it.v)-G.n;G.n+=a;s.broken++;G.coins+=1;
+  const a=Math.min(MAXN,G.n+it.v)-G.n;G.n+=a;G.st.freed+=a;s.broken++;G.coins+=1;
   G.ovf+=(it.v-a)*OVERFLOW_COIN;const c=Math.floor(G.ovf+1e-9);G.ovf-=c;G.coins+=c; // المركبات الزائدة عن MAXN تصير عملات
   shards(col.cx,y0,80,40,16);sfx.block();
   for(let j=0;j<it.v;j++){const p=frozenPos(col.cx,y0-5,it.v,j);if(j<a)flyRover(p.x,p.y,j*.08);else burst(p.x,p.y,'#ffd34d',6,60)}
@@ -298,7 +341,7 @@ const CAPNAME={guard:'حارس',dmg:'قوة النيران',rate:'سرعة ال�
 function openCap(){
   const c=G.cap,it=c.item,col=COLS[c.side];c.item=null;c.opened++;c.respawn=1.2;G.coins+=3;
   shards(col.cx,CAPY,84,116,26);burst(col.cx,CAPY,'#ffd34d',10,120);sfx.cap();
-  if(it.k!=='guard')flyIcon(it.k,col.cx,CAPY+4);
+  if(it.k!=='guard'){flyIcon(it.k,col.cx,CAPY+4);G.st.up[it.k]++}
   if(it.k==='guard'){
     const near=c.side?ROAD_R-16:ROAD_L+16,far=c.side?ROAD_L+16:ROAD_R-16;
     // fx,fy: يطير الحارس من الكبسولة إلى موقعه خلال appear (نصف ثانية)، وأول طلقة له بعد 0.6 ثانية كما كانت
@@ -334,8 +377,8 @@ function flyPos(f,t){const e=easeIO(clamp(f.t/f.d,0,1));return{x:f.x0+(t.x-f.x0)
 /* ---------- النقاط ---------- */
 function spawnGem(){let q=R()*GEMS.types.reduce((a,g)=>a+g.w,0),T=GEMS.types[0];for(const g of GEMS.types){q-=g.w;if(q<=0){T=g;break}}
   G.gems.push({t:T.t,val:T.val,flee:!!T.flee,x:18+R()*(W-36),y:-16,vy:(GEMS.fall[0]+R()*(GEMS.fall[1]-GEMS.fall[0]))*(T.flee?.75:1),r:13,spin:R()*6})}
-function catchGem(g){G.gemGot++;
-  if(g.val<0){G.gemBad++;const it=G.stack.items[0];if(it){it.got=Math.max(0,it.got+g.val);it.flash=.15}
+function catchGem(g){tmPt(g)[0]++;
+  if(g.val<0){const it=G.stack.items[0];if(it){it.got=Math.max(0,it.got+g.val);it.flash=.15}
     burst(g.x,g.y,'#ff5f7a',10,90);addText(g.x,FY-44,`‎−${-g.val}`,'#ff8a9a',22);sfx.bad();return}
   burst(g.x,g.y,g.t==='v'?'#dffcff':'#ffe9a0',8,90);addText(g.x,FY-44,`‎+${g.val}`,g.t==='v'?'#bff8ff':'#ffe27a',22);sfx.gem();
   G.fly.push({k:'orb',ot:g.t,val:g.val,x0:g.x,y0:FY-12,t:0,d:.45})} // تطير النقطة إلى عدّادها، وتُحسب حين تصل
@@ -362,7 +405,7 @@ function spawnWave(w){
    الملك وعملاق الصقيع جسم واحد؛ ملك الجمر يصير جسمين عند splitAt من صحته. */
 function spawnBoss(){
   const T=BOSSES[worldOf(G.L).boss],hp=Math.round(G.bossHp*T.hpMul);
-  G.bossAt=G.t;G.boss={type:worldOf(G.L).boss,x:ROAD_C,y:-90,hp,max:hp,spawnT:3,cyc:0,shield:false,split:false,
+  G.bossAt=G.t;G.st.atBoss=G.n;G.boss={type:worldOf(G.L).boss,x:ROAD_C,y:-90,hp,max:hp,spawnT:3,cyc:0,shield:false,split:false,
     bodies:[{x:ROAD_C,y:-90,r:62,hp,flash:0,o:0}]};
   $('bossName').textContent=T.name;$('bossBar').classList.remove('hidden');sfx.boss();
   addText(ROAD_C,H*.35,T.name+' قادم!','#ff9be6',26,1.8);
@@ -388,16 +431,18 @@ function guardTarget(){
 
 function burst(x,y,col,n=12,sp=160){for(let i=0;i<n;i++){const a=R()*6.283,s=sp*(.3+R());G.parts.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:.4+R()*.4,max:.8,col,r:2+R()*3})}}
 function addText(x,y,t,col='#fff',size=20,life=1){G.texts.push({x,y,t,col,size,life,max:life})}
-function killBlob(i){const b=G.blobs[i];G.blobs.splice(i,1);
+function killBlob(i){const b=G.blobs[i];G.blobs.splice(i,1);G.st.kill[tmKind(b)]++;
   const col=b.big?'#ff7fe0':b.kind==='norm'?'#8dff6b':KINDS[b.kind==='mini'?'split':b.kind].col[0];
   burst(b.x,b.y,col,b.big?22:10);G.coins+=b.big?4:b.kind==='mini'?0:1;sfx.pop();
   if(b.kind==='split'){const hp=Math.max(1,Math.round(b.max*KINDS.split.childHp));
     for(const d of [-12,12]){const m=mkBlob(b.x+d,b.y,hp,false,'mini');m.vy=b.vy*1.05;G.blobs.push(m)}}}
-function lose(n){G.n=Math.max(0,G.n-n);G.shake=.3;sfx.hurt()}
+function lose(n){G.st.lost+=Math.min(n,G.n);G.n=Math.max(0,G.n-n);G.shake=.3;sfx.hurt()}
 
 /* ---------- update ---------- */
 function update(dt){
-  G.t+=dt;if(G.n>G.nMax)G.nMax=G.n;if(G.hintT>0){G.hintT-=dt;if(G.hintT<=0)$('hint').classList.add('hidden')}
+  G.t+=dt;if(G.n>G.nMax)G.nMax=G.n;
+  if(G.state==='play'){const s=G.st;if(G.x<ROAD_L||G.x>ROAD_R)s.off+=dt;if(G.t>=s.curve.length*10)s.curve.push(G.n)}
+  if(G.hintT>0){G.hintT-=dt;if(G.hintT<=0)$('hint').classList.add('hidden')}
   G.shake=Math.max(0,G.shake-dt);
 
   if(G.state==='play'){
@@ -428,7 +473,7 @@ function update(dt){
     const px=b.kind==='zig'?'zx':'x';
     if(b.y>H*.4)b[px]+=Math.sign(tx-b[px])*Math.min(Math.abs(tx-b[px]),(b.big?14:24)*dt);
     if(b.kind==='zig')b.x=clamp(b.zx+KINDS.zig.amp*Math.sin(G.t*KINDS.zig.freq+b.ph),ROAD_L+14,ROAD_R-14);
-    if(G.n>0&&b.y+b.r>=FY-12){G.blobs.splice(i,1);burst(b.x,FY-12,'#ff7b7b',14);lose(b.bite);addText(b.x,FY-30,`-${b.bite}`,'#ff7b7b',24)}
+    if(G.n>0&&b.y+b.r>=FY-12){G.blobs.splice(i,1);tmLeak(b);burst(b.x,FY-12,'#ff7b7b',14);lose(b.bite);addText(b.x,FY-30,`-${b.bite}`,'#ff7b7b',24)}
   }
 
   // side rewards
@@ -447,7 +492,7 @@ function update(dt){
     else if(g.val>0&&g.y>H*.5)g.x-=Math.sign(dx)*Math.min(Math.abs(dx),GEMS.drift*dt);
     g.x=clamp(g.x,14,W-14);
     if(G.n>0&&g.y+g.r>=FY-16&&g.y-g.r<=bottom&&Math.abs(g.x-G.x)<=hw+g.r){G.gems.splice(i,1);catchGem(g)}
-    else if(g.y>H+20){G.gems.splice(i,1);if(g.val>0)G.gemMiss++}}}
+    else if(g.y>H+20){G.gems.splice(i,1);tmPt(g)[1]++}}}
 
   const B=G.boss;
   if(B&&B.hp>0){
@@ -460,7 +505,7 @@ function update(dt){
     B.spawnT-=dt;
     if(B.spawnT<=0&&B.y>60){B.spawnT=Math.max(1.2,2.8-G.L*.08);const hp=Math.round((4+(G.L-1)*2.8)*2.6);
       for(let k=0;k<2+Math.floor(G.L/4);k++){const o=alive[k%alive.length],m=mkBlob(o.x+(R()-.5)*90*o.r/62,o.y+o.r*.5,hp,false);m.vy=52+R()*12;G.blobs.push(m)}}
-    if(G.n>0&&alive.some(o=>o.y+o.r*.85>=FY-12)){G.n=0;G.cause='boss';G.shake=.6;sfx.hurt()}
+    if(G.n>0&&alive.some(o=>o.y+o.r*.85>=FY-12)){G.st.lost+=G.n;G.n=0;G.cause='boss';G.shake=.6;sfx.hurt()}
     $('bossFill').style.width=(100*B.hp/B.max)+'%';$('bossBar').classList.toggle('shield',B.shield);
   }
 
@@ -684,8 +729,8 @@ function draw(dt){
 /* ---------- loop ---------- */
 let last=performance.now();
 function frame(now){
-  const dt=Math.min(.033,(now-last)/1000);last=now;
-  if(G&&!paused)update(dt);
+  const ms=now-last,dt=Math.min(.033,ms/1000);last=now;
+  if(G&&!paused){if(G.state==='play')tmFrame(ms);update(dt)}
   draw(paused?0:dt);
   requestAnimationFrame(frame);
 }
@@ -708,7 +753,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)return;if(
 addEventListener('pagehide',flushTM);
 
 /* ---------- UI ---------- */
-const screens=['menu','levels','shop','result','pause','reset'];
+const screens=['menu','levels','shop','result','pause','reset','consent'];
 function show(id){if(id&&id!=='pause'&&id!=='result'&&G&&G.state==='play')tmLevel('quit');
   screens.forEach(s=>$(s).classList.toggle('hidden',s!==id));
   document.querySelectorAll('.wCoins').forEach(el=>el.textContent=save.coins);
@@ -771,12 +816,18 @@ soundLabel();
 function resetProgress(all){track('reset',{item:all?'all':'levels'});save.unlocked=1;save.stars={};if(all){save.coins=0;save.up={dmg:0,rate:0,start:0}}
   persist();audio();beep(300,.2,'triangle',.06,.6);show('levels')}
 $('resetBtn').onclick=()=>show('reset');
+/* الموافقة على الإحصاءات: بطاقة عند أول فتح، ثم زر في الشاشة الرئيسية. لا يظهران إلا حيث يعمل الإرسال (TM_LIVE) */
+function statsLabel(){$('statsBtn').textContent='الإحصاءات: '+(consent==='yes'?'تشغيل':'إيقاف')}
+$('statsBtn').classList.toggle('hidden',!TM_LIVE);
+$('statsBtn').onclick=()=>{setConsent(consent!=='yes');statsLabel()};
+$('consentYes').onclick=()=>{setConsent(true);statsLabel();audio();show('menu')};
+$('consentNo').onclick=()=>{setConsent(false);statsLabel();audio();show('menu')};
+statsLabel();
 $('resetLevels').onclick=()=>resetProgress(false);
 $('resetAll').onclick=()=>resetProgress(true);
 
-resize();show('menu');requestAnimationFrame(frame);
-track('open',Object.assign({platform:matchMedia('(pointer:coarse)').matches?'touch':'mouse',screen:innerWidth+'x'+innerHeight,
-  item:TM.isNew?'new':'returning',stars:Object.values(save.stars).reduce((a,b)=>a+b,0)},tmUp()));flushTM();
+resize();show(TM_LIVE&&!consent?'consent':'menu');requestAnimationFrame(frame);
+if(consent==='yes')tmStart();
 window.__gc={get G(){return G},startLevel,update,save:()=>save,COLS,ROAD_C,TM};
 })();
 </script>
