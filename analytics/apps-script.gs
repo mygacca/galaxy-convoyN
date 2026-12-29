@@ -23,7 +23,7 @@ const LEVEL_COLS = COMMON.concat([
   'kills_norm', 'kills_zig', 'kills_split', 'kills_mini', 'kills_big',
   'leaked_norm', 'leaked_zig', 'leaked_split', 'leaked_mini', 'leaked_big',
   'off_road_pct', 'leaves', 'fps_avg', 'fps_low',
-  'up_dmg', 'up_rate', 'up_start', 'wallet', 'unlocked', 'extra'
+  'up_dmg', 'up_rate', 'up_start', 'wallet', 'unlocked', 'extra', 'heat'
 ]);
 const EVENT_COLS = COMMON.concat([
   'event', 'item', 'item_level', 'cost', 'attempt', 'level', 'wave', 'seconds', 'message',
