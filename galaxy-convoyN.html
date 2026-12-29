@@ -158,7 +158,7 @@ function persist(){try{localStorage.setItem('galaxyConvoy.v2',JSON.stringify(sav
    قبل الموافقة، أو بعد الرفض أو الإيقاف: لا يُجمع شيء ولا يُرسل، ولا يُحفظ رقم للجهاز.
    ANALYTICS_URL فارغ، أو الصفحة ليست على https = لا يُرسل شيء. GAME_VERSION يُرفع عند كل تعديل في التوازن لتُقارن البيانات بين النسخ.
    لا أسماء ولا بيانات شخصية: رقم عشوائي للجهاز (galaxyConvoy.tm) ورقم عشوائي لكل زيارة. */
-const ANALYTICS_URL='https://script.google.com/macros/s/AKfycbykkkLVRPPaa2irN_rL1NTmEoOFVlJGY2Iae0ZFXHpYrmQ-DYQzW31JVgY30VC794ly/exec',GAME_VERSION='2026.12.29.1';
+const ANALYTICS_URL='https://script.google.com/macros/s/AKfycbykkkLVRPPaa2irN_rL1NTmEoOFVlJGY2Iae0ZFXHpYrmQ-DYQzW31JVgY30VC794ly/exec',GAME_VERSION='2026.12.29.2';
 // يُرسل من النسخة المنشورة (https) فقط: فتح الملف محلياً أو تشغيله على localhost أو في الاختبارات لا يرسل شيئاً إلى الجدول
 const TM_LIVE=!!ANALYTICS_URL&&location.protocol==='https:';
 const rid=n=>(Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2)).slice(0,n);
@@ -236,6 +236,7 @@ const sfx={
   hurt(){beep(140,.22,'sawtooth',.07,.5)},
   boss(){beep(90,.6,'sawtooth',.08,.7)},
   wave(){beep(300,.25,'triangle',.05,1.6)},
+  peak(){[0,1].forEach(i=>setTimeout(()=>beep(196,.24,'sawtooth',.05,.8),i*280))},
   win(){[523,659,784,1046].forEach((f,i)=>setTimeout(()=>beep(f,.18,'triangle',.08),i*120))},
   gem(){const n=performance.now();if(n-lastGem<60)return;lastGem=n;beep(988,.06,'triangle',.05,1.4);setTimeout(()=>beep(1480,.07,'triangle',.04,1.2),45)},
   bad(){beep(260,.18,'sawtooth',.05,.55)},
@@ -249,17 +250,19 @@ const R=Math.random;
 
 /* ---------- levels ---------- */
 function buildLevel(L){
-  const r=rng(L*9973+11),N=4+Math.ceil(L*.8),waves=[];
+  const r=rng(L*9973+11),N=4+Math.ceil(L*.8),waves=[],pow=lvInfo(L).pow||1,P=rulesOf(L).peak;
   for(let w=0;w<N;w++){const p=w/(N-1);
     if(L===1)waves.push({k:4+w,hp:Math.round(3*(1+p)),big:false,width:110+r()*80});
-    else waves.push({k:6+Math.floor(L*.8)+Math.floor(w*1+r()*2),hp:Math.round((4+(L-1)*2.8)*(1+p*2.2)),big:r()<.25+L*.02,width:110+r()*80});}
-  return {waves,bossHp:L===1?250:Math.round(380*Math.pow(1.45,L-1)),stackSide:L%2?0:1};
+    else{const peak=!!P&&w>1&&(N-1-w)%P.every===0; // الموجة الكبيرة: الأخيرة وكل رابعة قبلها
+      waves.push({peak,k:Math.round((6+Math.floor(L*.8)+Math.floor(w*1+r()*2))*(peak?P.k:1)),hp:Math.round((4+(L-1)*2.8)*(1+p*2.2)*pow*(peak?P.hp:1)),big:r()<.25+L*.02,width:110+r()*80})}}
+  return {waves,bossHp:L===1?250:Math.round(L<6?380*Math.pow(1.45,L-1):3200*Math.pow(1.31,L-6)),stackSide:L%2?0:1};
 }
 
 /* ---------- worlds & level table ----------
    كل مرحلة صفّ في LEVEL_INFO: عالمها (w = رقم في WORLDS) واسمها، و intro إن كانت تعرّف بنوع جديد من الهلاميات.
    mix في كل عالم: نسبة الهلاميات الصغيرة التي تأتي من كل نوع خاص (والباقي عادية).
-   عدد المراحل LEVELS يُحسب من طول الجدول. أرقام الصعوبة ما زالت في buildLevel. */
+   pow: قوة الموجات في المرحلة، تضرب صحة هلامياتها (بدونها 1). هذا أسهل رقم لتصعيب مرحلة واحدة أو تسهيلها.
+   عدد المراحل LEVELS يُحسب من طول الجدول. بقية أرقام الصعوبة في buildLevel و RULES. */
 const KINDS={
   zig:{name:'المتعرّجة',tip:'تتمايل وهي تنزل',col:['#d4f1ff','#3a7cf0'],amp:34,freq:2.4},
   split:{name:'المنقسمة',tip:'تنقسم إلى اثنتين',col:['#fff3a6','#d69a00'],hp:.6,childHp:.5}
@@ -269,7 +272,7 @@ const KINDS={
 const BOSSES={
   king:{name:'الملك الهلامي',col:['#ffb0ec','#c42fae','#5e0f6a'],flash:'#ffd6f5',crown:['#ffd34d','#8a5a00'],hpMul:1},
   frost:{name:'عملاق الصقيع',tip:'يحتمي بدرع جليدي بين حين وآخر',col:['#bfeaff','#3f9fe0','#10336a'],flash:'#7fc6ff',crown:['#e6fdff','#2a6a9a'],
-    hpMul:.7,shieldEvery:7,shieldFor:2.5,shieldDmg:.15},
+    hpMul:1,shieldEvery:7,shieldFor:2.5,shieldDmg:.15}, // الدرع مرفوع عند وصوله، ثم يعود كل shieldEvery ثانية
   twin:{name:'ملك الجمر',tip:'ينقسم إلى توأمين عند نصف حياته',col:['#ffd9a8','#ff6a2a','#6a1208'],flash:'#ffb070',crown:['#ffd34d','#8a3a00'],
     hpMul:1,splitAt:.5,childR:46,spread:62}
 };
@@ -282,22 +285,32 @@ const GEMS={gap:.7,rush:.55,rushFor:12,fall:[95,125],drift:16,fleeSpeed:95,fleeR
          {t:'c',val:1,w:12},{t:'c',val:2,w:6},{t:'c',val:3,flee:1,w:4},{t:'x',val:-2,w:8}]};
 /* عدّاد كل جائزة: كم نقطة تحتاج حتى تتحرّر. idx رقم قطعة المركبات في المرحلة، v عدد مركباتها، opened ما فُتح من كبسولات */
 const vNeed=(idx,v)=>Math.ceil(v*(1+idx*.1)),cNeed=opened=>Math.round(5*Math.pow(1.6,opened));
+/* قواعد تختلف بين العوالم (rules في WORLDS). calm: العالم الأول، storm: ما بعده.
+   guard: ضرر طلقة الحارس، مضروباً في ضرر المركبة.
+   peak: الموجة الكبيرة، وهي آخر موجة وكل every موجة قبلها. k يضرب عدد هلامياتها و hp صحتها، و warn ثواني التنبيه قبلها.
+   bag: الكبسولة لا تكرّر نوعاً قبل ظهور بقية الأنواع، فلا يحسم الحظ المرحلة.
+   touch: إذا لمس الزعيم الحاجز تخسر القافلة lose مركبة ويرتدّ back بكسل. بدونها تضيع القافلة كلها. */
+const RULES={
+  calm:{guard:2.5},
+  storm:{guard:10,peak:{every:4,k:1.3,hp:1.5,warn:2.5},bag:true,touch:{lose:10,back:140}}
+};
 const WORLDS=[
   {name:'سديم البنفسج',title:'#c9b2ff',bg:['#1b0b45','#2a0f5e','#120630'],road:['rgba(80,200,255,.10)','rgba(120,90,255,.22)'],
-   glow:'#5ff0ff',edge:'#7ff6ff',pad:'rgba(140,220,255,.05)',padLine:'rgba(160,230,255,.25)',dash:'rgba(180,230,255,.18)',star:'#dff',mix:{},boss:'king'},
+   glow:'#5ff0ff',edge:'#7ff6ff',pad:'rgba(140,220,255,.05)',padLine:'rgba(160,230,255,.25)',dash:'rgba(180,230,255,.18)',star:'#dff',mix:{},boss:'king',rules:'calm'},
   {name:'بحر الجليد',title:'#a8f4ff',bg:['#071d4a','#0c3a72','#04122e'],road:['rgba(140,240,255,.10)','rgba(90,190,255,.24)'],
-   glow:'#a8fcff',edge:'#dcfdff',pad:'rgba(190,245,255,.06)',padLine:'rgba(210,250,255,.30)',dash:'rgba(220,250,255,.20)',star:'#f0ffff',mix:{zig:.35},boss:'frost'},
+   glow:'#a8fcff',edge:'#dcfdff',pad:'rgba(190,245,255,.06)',padLine:'rgba(210,250,255,.30)',dash:'rgba(220,250,255,.20)',star:'#f0ffff',mix:{zig:.35},boss:'frost',rules:'storm'},
   {name:'جمر النجوم',title:'#ffbe7a',bg:['#3a0c1c','#5c1530','#1a0510'],road:['rgba(255,160,90,.10)','rgba(255,90,110,.22)'],
-   glow:'#ff9a4d',edge:'#ffc98a',pad:'rgba(255,190,140,.05)',padLine:'rgba(255,205,160,.28)',dash:'rgba(255,215,180,.18)',star:'#ffeedd',mix:{zig:.2,split:.3},boss:'twin'}
+   glow:'#ff9a4d',edge:'#ffc98a',pad:'rgba(255,190,140,.05)',padLine:'rgba(255,205,160,.28)',dash:'rgba(255,215,180,.18)',star:'#ffeedd',mix:{zig:.2,split:.3},boss:'twin',rules:'storm'}
 ];
 const LEVEL_INFO=[
   {w:0,name:'أول الطريق'},{w:0,name:'غبار النجوم'},{w:0,name:'الممرّ المضيء'},{w:0,name:'زحف الهلام'},{w:0,name:'بوابة السديم'},
-  {w:1,name:'الشاطئ المتجمّد',intro:'zig'},{w:1,name:'رياح الصقيع'},{w:1,name:'كهوف البلّور'},{w:1,name:'الجسر الأزرق'},{w:1,name:'قلب الجليد'},
-  {w:2,name:'الأفق المشتعل',intro:'split'},{w:2,name:'مطر الشهب'},{w:2,name:'وادي الجمر'},{w:2,name:'الحصن الأخير'},{w:2,name:'معركة المجرّة'}
+  {w:1,name:'الشاطئ المتجمّد',intro:'zig',pow:1.4},{w:1,name:'رياح الصقيع',pow:2.6},{w:1,name:'كهوف البلّور',pow:2.4},{w:1,name:'الجسر الأزرق',pow:2.3},{w:1,name:'قلب الجليد',pow:2.3},
+  {w:2,name:'الأفق المشتعل',intro:'split',pow:1.85},{w:2,name:'مطر الشهب',pow:1.9},{w:2,name:'وادي الجمر',pow:1.85},{w:2,name:'الحصن الأخير',pow:1.95},{w:2,name:'معركة المجرّة',pow:2}
 ];
 const LEVELS=LEVEL_INFO.length;
 const lvInfo=L=>LEVEL_INFO[L-1];
 const worldOf=L=>WORLDS[lvInfo(L).w];
+const rulesOf=L=>RULES[worldOf(L).rules];
 
 /* ---------- state ---------- */
 let G=null,paused=false,menuT=0;
@@ -336,7 +349,11 @@ function refillStack(drop){const s=G.stack;
   while(s.items.length<5){const idx=s.broken+s.items.length,q=R(),v=q<.2?3:q<.45?1:2;
     s.items.push({v,need:vNeed(idx,v),got:0,flash:0,off:drop?-STEP:0,cracks:mkCracks(idx,80,40,5,4)})}}
 function newCap(){const c=G.cap,kinds=['dmg','rate','guard','spread'];
-  let k=c.opened===0?'guard':kinds[Math.floor(R()*kinds.length)];
+  let k;
+  if(rulesOf(G.L).bag){ // كيس فيه الأنواع الأربعة بترتيب عشوائي، يُملأ من جديد حين يفرغ. الأولى حارس كما في بقية المراحل
+    if(!c.bag||!c.bag.length){c.bag=kinds.map(v=>[R(),v]).sort((a,b)=>a[0]-b[0]).map(v=>v[1]);if(c.opened===0)c.bag.sort((a,b)=>(b==='guard')-(a==='guard'))}
+    k=c.bag.shift()}
+  else k=c.opened===0?'guard':kinds[Math.floor(R()*kinds.length)];
   if(k==='spread'&&G.spread)k='rate';if(k==='guard'&&G.guards.length>=2)k='dmg';
   c.item={k,need:cNeed(c.opened),got:c.bank,flash:0,appear:0,cracks:mkCracks(500+c.opened,84,116,7,5)};c.bank=0}
 function breakStack(){
@@ -411,13 +428,13 @@ function spawnWave(w){
   for(let i=0;i<w.k;i++){const row=Math.floor(i/6),kind=pickKind(),hp=kind==='split'?Math.max(1,Math.round(w.hp*KINDS.split.hp)):w.hp;
     G.blobs.push(mkBlob(cx-w.width/2+R()*w.width,-24-row*30-R()*10,hp,false,kind))}
   if(w.big)G.blobs.push(mkBlob(cx,-40-Math.ceil(w.k/6)*30,w.hp*5,true));
-  addText(ROAD_C,150,`الموجة ${G.wi+1} من ${G.waves.length}`,'#ffd34d',22,1.4);sfx.wave();
+  addText(ROAD_C,150,`${w.peak?'الموجة الكبيرة':'الموجة'} ${G.wi+1} من ${G.waves.length}`,w.peak?'#ffb0b8':'#ffd34d',22,1.4);sfx.wave();
 }
 /* الزعيم: G.boss يحمل الصحة الكلية (hp و max) والموضع المركزي (x و y)، وأجسامه في bodies.
    الملك وعملاق الصقيع جسم واحد؛ ملك الجمر يصير جسمين عند splitAt من صحته. */
 function spawnBoss(){
   const T=BOSSES[worldOf(G.L).boss],hp=Math.round(G.bossHp*T.hpMul);
-  G.bossAt=G.t;G.st.atBoss=G.n;G.boss={type:worldOf(G.L).boss,x:ROAD_C,y:-90,hp,max:hp,spawnT:3,cyc:0,shield:false,split:false,
+  G.bossAt=G.t;G.st.atBoss=G.n;G.boss={type:worldOf(G.L).boss,x:ROAD_C,y:-90,hp,max:hp,spawnT:3,cyc:T.shieldEvery?T.shieldEvery-T.shieldFor:0,shield:false,split:false,
     bodies:[{x:ROAD_C,y:-90,r:62,hp,flash:0,o:0}]};
   $('bossName').textContent=T.name;$('bossBar').classList.remove('hidden');sfx.boss();
   addText(ROAD_C,H*.35,T.name+' قادم!','#ff9be6',26,1.8);
@@ -455,12 +472,14 @@ function update(dt){
   G.t+=dt;if(G.n>G.nMax)G.nMax=G.n;
   if(G.state==='play'){const s=G.st;if(G.x<ROAD_L||G.x>ROAD_R)s.off+=dt;if(G.t>=s.curve.length*10){s.curve.push(G.n);tmKeep()}}
   if(G.hintT>0){G.hintT-=dt;if(G.hintT<=0)$('hint').classList.add('hidden')}
-  G.shake=Math.max(0,G.shake-dt);
+  G.shake=Math.max(0,G.shake-dt);G.warnT=Math.max(0,(G.warnT||0)-dt);
 
   if(G.state==='play'){
-    if(G.wi<G.waves.length){
-      if(!G.blobs.length)G.waveT=Math.min(G.waveT,1.2);
-      G.waveT-=dt;if(G.waveT<=0){spawnWave(G.waves[G.wi]);G.wi++;G.waveT=WAVE_GAP}
+    if(G.wi<G.waves.length){const next=G.waves[G.wi],warn=next.peak?rulesOf(G.L).peak.warn:0;
+      if(!G.blobs.length)G.waveT=Math.min(G.waveT,warn||1.2);
+      G.waveT-=dt;
+      if(warn&&!next.told&&G.waveT<=warn){next.told=true;G.warnT=warn;addText(ROAD_C,H*.27,'موجة كبيرة قادمة!','#ffb0b8',25,warn);sfx.peak()}
+      if(G.waveT<=0){spawnWave(next);G.wi++;G.waveT=WAVE_GAP}
     }else if(!G.boss&&!G.blobs.length){if(G.bossT<0)G.bossT=1.5;G.bossT-=dt;if(G.bossT<=0)spawnBoss()}
   }
 
@@ -471,7 +490,7 @@ function update(dt){
   if(G.state==='play')for(const g of G.guards){
     g.appear=Math.min(1,g.appear+dt*2);g.cd-=dt;const tg=guardTarget();
     if(tg){g.ang=Math.atan2(tg.y-g.y,tg.x-g.x);
-      if(g.cd<=0){g.cd=.6;const s=720;G.bullets.push({x:g.x+Math.cos(g.ang)*18,y:g.y+Math.sin(g.ang)*18,vx:Math.cos(g.ang)*s,vy:Math.sin(g.ang)*s,dmg:G.dmg*2.5,g:true})}}
+      if(g.cd<=0){g.cd=.6;const s=720;G.bullets.push({x:g.x+Math.cos(g.ang)*18,y:g.y+Math.sin(g.ang)*18,vx:Math.cos(g.ang)*s,vy:Math.sin(g.ang)*s,dmg:G.dmg*rulesOf(G.L).guard,g:true})}}
   }
 
   for(let i=G.bullets.length-1;i>=0;i--){
@@ -509,7 +528,7 @@ function update(dt){
   const B=G.boss;
   if(B&&B.hp>0){
     const T=BOSSES[B.type],alive=bossAlive();
-    B.y+=(B.y<130?45:7+G.L*.4)*dt;
+    if(B.push>0){const d=Math.min(B.push,420*dt);B.push-=d;B.y-=d}else B.y+=(B.y<130?45:7+G.L*.4)*dt;
     B.x=ROAD_C+Math.sin(G.t*.8)*40;
     if(T.shieldEvery&&B.y>60){B.cyc+=dt;B.shield=B.cyc%T.shieldEvery>T.shieldEvery-T.shieldFor}
     for(const o of alive){o.flash=Math.max(0,o.flash-dt);
@@ -517,7 +536,10 @@ function update(dt){
     B.spawnT-=dt;
     if(B.spawnT<=0&&B.y>60){B.spawnT=Math.max(1.2,2.8-G.L*.08);const hp=Math.round((4+(G.L-1)*2.8)*2.6);
       for(let k=0;k<2+Math.floor(G.L/4);k++){const o=alive[k%alive.length],m=mkBlob(o.x+(R()-.5)*90*o.r/62,o.y+o.r*.5,hp,false);m.vy=52+R()*12;G.blobs.push(m)}}
-    if(G.n>0&&alive.some(o=>o.y+o.r*.85>=FY-12)){G.st.lost+=G.n;G.n=0;G.cause='boss';G.shake=.6;sfx.hurt()}
+    if(G.n>0&&!(B.push>0)&&alive.some(o=>o.y+o.r*.85>=FY-12)){const touch=rulesOf(G.L).touch;G.shake=.6;sfx.hurt();
+      if(touch&&G.n>touch.lose){G.st.lost+=touch.lose;G.n-=touch.lose;B.push=touch.back;burst(G.x,FY,'#ff7b7b',26,200);
+        addText(G.x,FY-30,`‎−${touch.lose}`,'#ff7b7b',30,1.2);addText(ROAD_C,H*.7,'صدّته القافلة!','#fff',22,1.4)}
+      else{G.st.lost+=G.n;G.n=0;G.cause='boss'}}
     $('bossFill').style.width=(100*B.hp/B.max)+'%';$('bossBar').classList.toggle('shield',B.shield);
   }
 
@@ -594,6 +616,9 @@ function drawBg(dt){
     ctx.shadowColor=th.glow;ctx.shadowBlur=14;ctx.strokeStyle=th.edge;ctx.lineWidth=3;
     ctx.beginPath();ctx.moveTo(ROAD_L,0);ctx.lineTo(ROAD_L,H);ctx.moveTo(ROAD_R,0);ctx.lineTo(ROAD_R,H);ctx.stroke();ctx.shadowBlur=0;
     ctx.fillStyle=th.dash;for(let y=10;y<H;y+=60)ctx.fillRect(ROAD_C-2,y,4,28)}));
+  // تنبيه الموجة الكبيرة: ضوء أحمر نابض في أعلى الممر
+  if(G&&G.warnT>0){ctx.globalAlpha=.45+.35*Math.sin(G.t*9);
+    stamp(bake('warn',ROAD_L,0,ROAD_R-ROAD_L,170,()=>{const g=ctx.createLinearGradient(0,0,0,170);g.addColorStop(0,'rgba(255,60,90,.75)');g.addColorStop(1,'rgba(255,60,90,0)');ctx.fillStyle=g;ctx.fillRect(ROAD_L,0,ROAD_R-ROAD_L,170)}));ctx.globalAlpha=1}
   // barrier: توهّجه صورة جاهزة (الظلّ وحده، والخط نفسه خارج الصورة)، وشدّته تتبع النبض
   const pulse=.55+Math.sin((G?G.t:menuT)*5)*.25,line=()=>{ctx.lineWidth=4;ctx.setLineDash([12,8]);ctx.beginPath();ctx.moveTo(ROAD_L,FY-12);ctx.lineTo(ROAD_R,FY-12);ctx.stroke();ctx.setLineDash([])};
   m=glow(12)+3;ctx.globalAlpha=pulse;
