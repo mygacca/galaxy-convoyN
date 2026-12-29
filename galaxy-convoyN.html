@@ -14,7 +14,8 @@ html,body{margin:0;height:100%;background:#07031a;overflow:hidden;font-family:"B
 canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .hidden{display:none!important}
 .screen{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;background:radial-gradient(ellipse at 50% 30%,rgba(60,25,140,.55),rgba(7,3,26,.88));backdrop-filter:blur(2px);text-align:center}
-h1{margin:0;font-size:clamp(38px,11vw,58px);line-height:1;font-weight:800;background:linear-gradient(180deg,#fff 10%,#9ff3ff 45%,#7b4dff 95%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 4px 0 #2a0f6e) drop-shadow(0 0 18px rgba(120,200,255,.5))}
+/* الهامش العلوي يتّسع لنقاط القاف والفاء: اللون لا يُرسم خارج صندوق العنوان */
+h1{margin:-.3em 0 0;padding-top:.3em;font-size:clamp(38px,11vw,58px);line-height:1;font-weight:800;background:linear-gradient(180deg,#fff 31%,#9ff3ff 58%,#7b4dff 96%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 4px 0 #2a0f6e) drop-shadow(0 0 18px rgba(120,200,255,.5))}
 h2{margin:0;font-size:32px;font-weight:800;text-shadow:0 3px 0 #2a0f6e}
 .sub{opacity:.85;font-size:17px;margin-top:-6px}
 .btn{font:inherit;font-weight:800;font-size:22px;border:0;border-radius:18px;padding:10px 30px;min-width:200px;color:var(--ink);background:linear-gradient(180deg,#fff27a,#ffb627);box-shadow:0 5px 0 #b06a00,0 8px 18px rgba(0,0,0,.4);cursor:pointer}
@@ -122,7 +123,7 @@ h2{margin:0;font-size:32px;font-weight:800;text-shadow:0 3px 0 #2a0f6e}
     <div class="note">نجمع معلومات عن لعبك، مثل المراحل التي تلعبها ونتائجها ومدّتها، وعن أداء اللعبة على جهازك، لنجعل اللعبة أفضل.</div>
     <div class="note">لا نجمع اسمك ولا أي شيء يدلّ عليك. تُحفظ في جدول خاص بصاحب اللعبة عبر Google.</div>
     <div class="row"><button class="btn" id="consentYes" style="min-width:140px">موافق</button><button class="btn alt" id="consentNo" style="min-width:140px">لا أرغب</button></div>
-    <div class="small">يمكنك تغيير اختيارك من الشاشة الرئيسية.</div>
+    <div class="small">يمكنك تغيير اختيارك من الإعدادات.</div>
   </div>
 
   <div id="settings" class="screen hidden">
