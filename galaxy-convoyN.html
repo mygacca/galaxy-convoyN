@@ -158,7 +158,7 @@ function persist(){try{localStorage.setItem('galaxyConvoy.v2',JSON.stringify(sav
    قبل الموافقة، أو بعد الرفض أو الإيقاف: لا يُجمع شيء ولا يُرسل، ولا يُحفظ رقم للجهاز.
    ANALYTICS_URL فارغ، أو الصفحة ليست على https = لا يُرسل شيء. GAME_VERSION يُرفع عند كل تعديل في التوازن لتُقارن البيانات بين النسخ.
    لا أسماء ولا بيانات شخصية: رقم عشوائي للجهاز (galaxyConvoy.tm) ورقم عشوائي لكل زيارة. */
-const ANALYTICS_URL='https://script.google.com/macros/s/AKfycbykkkLVRPPaa2irN_rL1NTmEoOFVlJGY2Iae0ZFXHpYrmQ-DYQzW31JVgY30VC794ly/exec',GAME_VERSION='2026.12.29.2';
+const ANALYTICS_URL='https://script.google.com/macros/s/AKfycbykkkLVRPPaa2irN_rL1NTmEoOFVlJGY2Iae0ZFXHpYrmQ-DYQzW31JVgY30VC794ly/exec',GAME_VERSION='2026.12.29.3';
 // يُرسل من النسخة المنشورة (https) فقط: فتح الملف محلياً أو تشغيله على localhost أو في الاختبارات لا يرسل شيئاً إلى الجدول
 const TM_LIVE=!!ANALYTICS_URL&&location.protocol==='https:';
 const rid=n=>(Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2)).slice(0,n);
@@ -276,13 +276,15 @@ const BOSSES={
   twin:{name:'ملك الجمر',tip:'ينقسم إلى توأمين عند نصف حياته',col:['#ffd9a8','#ff6a2a','#6a1208'],flash:'#ffb070',crown:['#ffd34d','#8a3a00'],
     hpMul:1,splitAt:.5,childR:46,spread:62}
 };
-/* النقاط: تسقط نحو القافلة، ويلتقطها اللاعب بأن يحرّك القافلة تحتها. الطلقات لا تمسّها.
-   t: العدّاد الذي تملؤه (v المركبات، c الكبسولة، x سالبة تُنقص عدّاد المركبات). val: قيمتها.
-   flee: تهرب من القافلة إذا اقتربت منها. w: وزن ظهورها بين الأنواع.
-   rush: في أول rushFor ثانية من المرحلة تأتي النقاط أسرع (الفاصل × rush) لتكبر القافلة قبل اشتداد الموجات. */
-const GEMS={gap:.7,rush:.55,rushFor:12,fall:[95,125],drift:16,fleeSpeed:95,fleeRange:110,fleeFrom:.42,
-  types:[{t:'v',val:1,w:30},{t:'v',val:2,w:14},{t:'v',val:3,flee:1,w:8},
-         {t:'c',val:1,w:12},{t:'c',val:2,w:6},{t:'c',val:3,flee:1,w:4},{t:'x',val:-2,w:8}]};
+/* النقاط: تسقط على جانبي الطريق فقط، ولكل جانب نوعه، ويلتقطها اللاعب بأن يحرّك القافلة تحتها. الطلقات لا تمسّها.
+   v الزرقاء في جانب المركبات الأسيرة وتملأ عدّادها، و c الذهبية في جانب الكبسولة وتملأ عدّادها.
+   تأتي سلاسل تتناوب بين الجانبين. chain: عدد نقاط السلسلة. vals: قيمها ووزن كل قيمة، وتُرتّب من الأصغر إلى الأكبر. flee: هاربة، تبتعد عن القافلة نحو حافة الشاشة.
+   red: احتمال نقطة حمراء عند طرف السلسلة، تُنقص عدّاد المركبات.
+   gap: ثوانٍ بين نقطتين. redGap: قبل الحمراء وبعدها، ليمكن تجنّبها. rest: الراحة بين سلسلتين، وتقصر (× rush) في أول rushFor ثانية لتكبر القافلة قبل اشتداد الموجات.
+   fall: سرعة السقوط. drift: انجذاب النقاط إلى القافلة، فيكفي أن تقترب من حافة الطريق لالتقاط القريب منها. */
+const GEMS={gap:.22,redGap:.5,rest:[2,3],rush:.4,rushFor:12,fall:150,drift:30,fleeSpeed:95,fleeRange:110,fleeFrom:.42,
+  v:{chain:[7,9],red:.6,vals:[{val:1,w:30},{val:2,w:14},{val:3,flee:1,w:8}]},
+  c:{chain:[4,6],red:0,vals:[{val:1,w:12},{val:2,w:6},{val:3,flee:1,w:4}]}};
 /* عدّاد كل جائزة: كم نقطة تحتاج حتى تتحرّر. idx رقم قطعة المركبات في المرحلة، v عدد مركباتها، opened ما فُتح من كبسولات */
 const vNeed=(idx,v)=>Math.ceil(v*(1+idx*.1)),cNeed=opened=>Math.round(5*Math.pow(1.6,opened));
 /* قواعد تختلف بين العوالم (rules في WORLDS). calm: العالم الأول، storm: ما بعده.
@@ -296,16 +298,16 @@ const RULES={
 };
 const WORLDS=[
   {name:'سديم البنفسج',title:'#c9b2ff',bg:['#1b0b45','#2a0f5e','#120630'],road:['rgba(80,200,255,.10)','rgba(120,90,255,.22)'],
-   glow:'#5ff0ff',edge:'#7ff6ff',pad:'rgba(140,220,255,.05)',padLine:'rgba(160,230,255,.25)',dash:'rgba(180,230,255,.18)',star:'#dff',mix:{},boss:'king',rules:'calm'},
+   glow:'#5ff0ff',edge:'#7ff6ff',dash:'rgba(180,230,255,.18)',star:'#dff',mix:{},boss:'king',rules:'calm'},
   {name:'بحر الجليد',title:'#a8f4ff',bg:['#071d4a','#0c3a72','#04122e'],road:['rgba(140,240,255,.10)','rgba(90,190,255,.24)'],
-   glow:'#a8fcff',edge:'#dcfdff',pad:'rgba(190,245,255,.06)',padLine:'rgba(210,250,255,.30)',dash:'rgba(220,250,255,.20)',star:'#f0ffff',mix:{zig:.35},boss:'frost',rules:'storm'},
+   glow:'#a8fcff',edge:'#dcfdff',dash:'rgba(220,250,255,.20)',star:'#f0ffff',mix:{zig:.35},boss:'frost',rules:'storm'},
   {name:'جمر النجوم',title:'#ffbe7a',bg:['#3a0c1c','#5c1530','#1a0510'],road:['rgba(255,160,90,.10)','rgba(255,90,110,.22)'],
-   glow:'#ff9a4d',edge:'#ffc98a',pad:'rgba(255,190,140,.05)',padLine:'rgba(255,205,160,.28)',dash:'rgba(255,215,180,.18)',star:'#ffeedd',mix:{zig:.2,split:.3},boss:'twin',rules:'storm'}
+   glow:'#ff9a4d',edge:'#ffc98a',dash:'rgba(255,215,180,.18)',star:'#ffeedd',mix:{zig:.2,split:.3},boss:'twin',rules:'storm'}
 ];
 const LEVEL_INFO=[
-  {w:0,name:'أول الطريق'},{w:0,name:'غبار النجوم'},{w:0,name:'الممرّ المضيء'},{w:0,name:'زحف الهلام'},{w:0,name:'بوابة السديم'},
-  {w:1,name:'الشاطئ المتجمّد',intro:'zig',pow:1.4},{w:1,name:'رياح الصقيع',pow:2.6},{w:1,name:'كهوف البلّور',pow:2.4},{w:1,name:'الجسر الأزرق',pow:2.3},{w:1,name:'قلب الجليد',pow:2.3},
-  {w:2,name:'الأفق المشتعل',intro:'split',pow:1.85},{w:2,name:'مطر الشهب',pow:1.9},{w:2,name:'وادي الجمر',pow:1.85},{w:2,name:'الحصن الأخير',pow:1.95},{w:2,name:'معركة المجرّة',pow:2}
+  {w:0,name:'أول الطريق'},{w:0,name:'غبار النجوم',pow:.55},{w:0,name:'الممرّ المضيء',pow:.7},{w:0,name:'زحف الهلام',pow:.8},{w:0,name:'بوابة السديم',pow:.85},
+  {w:1,name:'الشاطئ المتجمّد',intro:'zig',pow:.9},{w:1,name:'رياح الصقيع',pow:1.9},{w:1,name:'كهوف البلّور',pow:1.95},{w:1,name:'الجسر الأزرق',pow:1.85},{w:1,name:'قلب الجليد',pow:1.75},
+  {w:2,name:'الأفق المشتعل',intro:'split',pow:1.75},{w:2,name:'مطر الشهب',pow:1.65},{w:2,name:'وادي الجمر',pow:1.6},{w:2,name:'الحصن الأخير',pow:1.7},{w:2,name:'معركة المجرّة',pow:1.72}
 ];
 const LEVELS=LEVEL_INFO.length;
 const lvInfo=L=>LEVEL_INFO[L-1];
@@ -327,7 +329,7 @@ function startLevel(L){
      stack:{side:lv.stackSide,broken:0,items:[]},cap:{side:1-lv.stackSide,opened:0,item:null,respawn:0,bank:0}};
   refillStack(false);newCap();
   const wd=worldOf(L);addText(ROAD_C,H*.26,wd.name,wd.title,18,2.2);addText(ROAD_C,H*.26+32,lvInfo(L).name,'#fff',30,2.2);
-  if(L===1){addText(ROAD_C,H*.40,'التقط النقاط','#fff',18,4.2);addText(ROAD_C,H*.40+26,'الزرقاء تحرّر المركبات','#bff8ff',16,4.2);
+  if(L===1){addText(ROAD_C,H*.40,'التقط النقاط من الجانبين','#fff',18,4.2);addText(ROAD_C,H*.40+26,'الزرقاء تحرّر المركبات','#bff8ff',16,4.2);
     addText(ROAD_C,H*.40+48,'الذهبية تفتح الكبسولة','#ffe27a',16,4.2);addText(ROAD_C,H*.40+70,'الحمراء تُنقص العدّاد','#ff8a9a',16,4.2)}
   const intro=lvInfo(L).intro;if(intro){const k=KINDS[intro];addText(ROAD_C,H*.42,'هلامية جديدة','#fff',16,3.4);addText(ROAD_C,H*.42+26,k.name,k.col[0],24,3.4);addText(ROAD_C,H*.42+52,k.tip,'#fff',15,3.4)}
   paused=false;
@@ -404,12 +406,24 @@ function flyTargets(){const pos=roverPos(),hid=hiddenRovers(),out=new Map();let 
 function flyPos(f,t){const e=easeIO(clamp(f.t/f.d,0,1));return{x:f.x0+(t.x-f.x0)*e,y:f.y0+(t.y-f.y0)*e-Math.sin(Math.PI*e)*55,e}}
 
 /* ---------- النقاط ---------- */
-function spawnGem(){let q=R()*GEMS.types.reduce((a,g)=>a+g.w,0),T=GEMS.types[0];for(const g of GEMS.types){q-=g.w;if(q<=0){T=g;break}}
-  G.gems.push({t:T.t,val:T.val,flee:!!T.flee,x:18+R()*(W-36),y:-16,vy:(GEMS.fall[0]+R()*(GEMS.fall[1]-GEMS.fall[0]))*(T.flee?.75:1),r:13,spin:R()*6})}
+const weighted=a=>{let q=R()*a.reduce((s,g)=>s+g.w,0);for(const g of a){q-=g.w;if(q<=0)return g}return a[0]};
+const laneMin=side=>COLS[side].x0+14,laneMax=side=>COLS[side].x1-14; // حدود النقاط في كل جانب: لا تدخل الطريق ولا تخرج من الشاشة
+/* تُنزل نقطة من السلسلة الجارية، وتعيد الثواني حتى النقطة التالية */
+function spawnGem(){let c=G.chain;
+  if(!c||!c.q.length){const t=c&&c.t==='v'?'c':'v',A=GEMS[t],side=(t==='v'?G.stack:G.cap).side,n=A.chain[0]+Math.floor(R()*(A.chain[1]-A.chain[0]+1));
+    c=G.chain={t,side,x:laneMin(side)+R()*(laneMax(side)-laneMin(side)),q:Array.from({length:n},()=>weighted(A.vals)).sort((a,b)=>a.val-b.val)};
+    if(R()<A.red)c.q[R()<.5?'push':'unshift']({val:-2})}
+  const T=c.q.shift(),next=c.q[0];
+  G.gems.push({t:T.val<0?'x':c.t,val:T.val,flee:!!T.flee,side:c.side,x:c.x,y:-16,vy:GEMS.fall,r:13,spin:R()*6});
+  if(next)return T.val<0||next.val<0?GEMS.redGap:GEMS.gap;
+  return(GEMS.rest[0]+R()*(GEMS.rest[1]-GEMS.rest[0]))*(G.t<GEMS.rushFor?GEMS.rush:1)}
 function catchGem(g){tmPt(g)[0]++;
   if(g.val<0){const it=G.stack.items[0];if(it){it.got=Math.max(0,it.got+g.val);it.flash=.15}
     burst(g.x,g.y,'#ff5f7a',10,90);addText(g.x,FY-44,`‎−${-g.val}`,'#ff8a9a',22);sfx.bad();return}
-  burst(g.x,g.y,g.t==='v'?'#dffcff':'#ffe9a0',8,90);addText(g.x,FY-44,`‎+${g.val}`,g.t==='v'?'#bff8ff':'#ffe27a',22);sfx.gem();
+  burst(g.x,g.y,g.t==='v'?'#dffcff':'#ffe9a0',8,90);sfx.gem();
+  // رقم واحد يكبر مع السلسلة بدل أرقام يتراكم بعضها فوق بعض
+  let m=G.sum;if(!m||m.k!==g.t||m.tx.life<=0){addText(g.x,FY-44,'',g.t==='v'?'#bff8ff':'#ffe27a',22);m=G.sum={k:g.t,v:0,tx:G.texts[G.texts.length-1]}}
+  m.v+=g.val;Object.assign(m.tx,{t:`‎+${m.v}`,x:g.x,y:FY-44,life:m.tx.max});
   G.fly.push({k:'orb',ot:g.t,val:g.val,x0:g.x,y0:FY-12,t:0,d:.45})} // تطير النقطة إلى عدّادها، وتُحسب حين تصل
 function addPoints(t,v){if(t==='v'){const it=G.stack.items[0];if(it){it.got+=v;it.flash=.15}}
   else{const c=G.cap;if(c.item){c.item.got+=v;c.item.flash=.15}else c.bank+=v}}
@@ -516,12 +530,12 @@ function update(dt){
   const st0=G.stack.items[0];if(st0&&st0.got>=st0.need&&st0.off>-2){const extra=st0.got-st0.need;breakStack();if(G.stack.items[0])G.stack.items[0].got+=extra}
   if(c.item&&c.item.appear>=1&&c.item.got>=c.item.need){const extra=c.item.got-c.item.need;openCap();c.bank+=extra}
   // النقاط: تسقط، والعادية تنجذب قليلاً إلى القافلة، والهاربة تبتعد عنها، ويلتقطها اللاعب إذا لمستها القافلة
-  if(G.state==='play'){G.gemT-=dt;if(G.gemT<=0){G.gemT=GEMS.gap*(.7+R()*.6)*(G.t<GEMS.rushFor?GEMS.rush:1);spawnGem()}}
+  if(G.state==='play'){G.gemT-=dt;if(G.gemT<=0)G.gemT=spawnGem()}
   {const hw=halfW(),bottom=FY+Math.ceil(G.n/5)*SP;
    for(let i=G.gems.length-1;i>=0;i--){const g=G.gems[i],dx=g.x-G.x;g.y+=g.vy*dt;g.spin+=dt*3;
     if(g.flee&&g.y>H*GEMS.fleeFrom&&Math.abs(dx)<GEMS.fleeRange)g.x+=(dx<0?-1:1)*GEMS.fleeSpeed*dt;
     else if(g.val>0&&g.y>H*.5)g.x-=Math.sign(dx)*Math.min(Math.abs(dx),GEMS.drift*dt);
-    g.x=clamp(g.x,14,W-14);
+    g.x=clamp(g.x,laneMin(g.side),laneMax(g.side));
     if(G.n>0&&g.y+g.r>=FY-16&&g.y-g.r<=bottom&&Math.abs(g.x-G.x)<=hw+g.r){G.gems.splice(i,1);catchGem(g)}
     else if(g.y>H+20){G.gems.splice(i,1);tmPt(g)[1]++}}}
 
@@ -594,9 +608,10 @@ const glow=blur=>blur*1.6*W/cv.width; // عرض هامش التوهّج بوحد
 // داخل bake: يبقى التوهّج وحده في الصورة، ويقع الشكل نفسه خارجها
 function shadowOnly(scale=1){ctx.shadowOffsetX=cv.width*2;ctx.translate(-W*2/scale,0)}
 let bakedWorld=null;
+const LANE={v:'110,220,255',c:'255,200,80','':'160,230,255'},laneLit=[0,0];
 function drawBg(dt){
   const th=G?worldOf(G.L):WORLDS[0];
-  if(bakedWorld!==th){bakedWorld=th;for(const k of ['sky','pads','road'])baked.delete(k)}
+  if(bakedWorld!==th){bakedWorld=th;for(const k of ['sky','road'])baked.delete(k)}
   stamp(bake('sky',0,0,W,H,()=>{const g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,th.bg[0]);g.addColorStop(.6,th.bg[1]);g.addColorStop(1,th.bg[2]);
     ctx.fillStyle=g;ctx.fillRect(0,0,W,H)},true));
   for(const s of stars){s.y+=(4+s.z*8)*dt;if(s.y>H){s.y-=H;s.x=R()*W}
@@ -605,9 +620,13 @@ function drawBg(dt){
   if(!G){for(const d of deco){d.y+=40*dt;if(d.y>H+30){d.y=-30;d.h=R()*360}
     ctx.save();ctx.translate(d.x,d.y);ctx.rotate(d.rot+Math.sin(menuT+d.h)*.2);
     ctx.fillStyle=`hsla(${d.h},80%,65%,.55)`;ctx.beginPath();ctx.moveTo(0,-d.s);ctx.lineTo(d.s*.5,0);ctx.lineTo(0,d.s);ctx.lineTo(-d.s*.5,0);ctx.fill();ctx.restore()}}
-  // side platforms
-  stamp(bake('pads',0,148,W,334,()=>{for(const c of COLS){ctx.fillStyle=th.pad;rr(c.x0,150,c.x1-c.x0,330,16);ctx.fill();
-    ctx.setLineDash([6,6]);ctx.strokeStyle=th.padLine;ctx.lineWidth=2;ctx.stroke();ctx.setLineDash([])}}));
+  // الجانبان: لكل جانب لون نقاطه، ويزداد ضوؤه ما دامت تسقط فيه سلسلة
+  COLS.forEach((c,i)=>{const t=!G?'':i===G.stack.side?'v':'c',col=LANE[t],on=G&&G.gems.some(g=>g.side===i&&g.val>0);
+    laneLit[i]+=((on?1:0)-laneLit[i])*Math.min(1,dt*5);ctx.globalAlpha=.55+.45*laneLit[i];
+    stamp(bake('lane'+i+t,c.x0-2,0,c.x1-c.x0+4,H,()=>{const g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,`rgba(${col},.2)`);g.addColorStop(.65,`rgba(${col},.1)`);g.addColorStop(.95,`rgba(${col},0)`);
+      ctx.fillStyle=g;ctx.fillRect(c.x0,0,c.x1-c.x0,H);
+      rr(c.x0,150,c.x1-c.x0,330,16);ctx.setLineDash([6,6]);ctx.strokeStyle=`rgba(${col},.4)`;ctx.lineWidth=2;ctx.stroke();ctx.setLineDash([])}))});
+  ctx.globalAlpha=1;
   // road
   let m=glow(14)+2;
   stamp(bake('road',ROAD_L-m,0,ROAD_R-ROAD_L+2*m,H,()=>{
@@ -666,8 +685,7 @@ function drawStack(){
     ctx.fillStyle='rgba(255,255,255,.5)';rr(col.cx-34,y-16,24,5,2.5);ctx.fill();
     if(top&&it.got>0){ctx.save();rr(x0,y-20,80,40,10);ctx.clip();ctx.translate(col.cx,y);drawCracks(it.cracks,it.got/it.need);ctx.restore()}
     ctx.strokeStyle=it.flash>0?'#fff':'#e8fdff';ctx.lineWidth=it.flash>0?3.4:2;rr(x0,y-20,80,40,10);ctx.stroke();
-    if(top){txt(`‎+${it.v}`,col.cx+25,y-5,19,'#fff','#0d3a5a',4);txt(`${it.got}/${it.need}`,col.cx,y+12,12,'#ffd34d','#0d2a3a',3)}
-    else txt(`‎+${it.v}`,col.cx+25,y,17,'#fff','#0d3a5a',4);
+    if(!top)txt(`‎+${it.v}`,col.cx+25,y,17,'#fff','#0d3a5a',4);
     ctx.restore()}
   txt('مركبات أسيرة',col.cx,STACKY+38,13,'#bff4ff','#0d2a3a',3);
 }
@@ -711,11 +729,14 @@ function drawCap(){
   if(it.got>0){ctx.save();rr(-42,-58,84,116,30);ctx.clip();drawCracks(it.cracks,it.got/it.need);ctx.restore()}
   ctx.strokeStyle=it.flash>0?'#fff':'#effdff';ctx.lineWidth=it.flash>0?4.5:2.5;rr(-42,-58,84,116,30);ctx.stroke();
   ctx.restore();
-  txt(`${it.got}/${it.need}`,col.cx,CAPY-36,20);
   const lab=CAPNAME[it.k];ctx.font=`800 12px ${FONT}`;const tw=ctx.measureText(lab).width+14;
   ctx.fillStyle='#ffd34d';rr(col.cx-tw/2,CAPY+40,tw,18,9);ctx.fill();
   ctx.fillStyle='#3a1f00';ctx.direction='rtl';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(lab,col.cx,CAPY+49);
 }
+/* العدّادات فوق النقاط، حتى لا تغطيها السلسلة وهي تمرّ */
+function drawCounters(){const s=G.stack,it=s.items[0],c=G.cap;
+  if(it){const x=COLS[s.side].cx,y=stackY(0);txt(`‎+${it.v}`,x+25,y-5,19,'#fff','#0d3a5a',4);txt(`${it.got}/${it.need}`,x,y+12,12,'#ffd34d','#0d2a3a',3)}
+  if(c.item)txt(`${c.item.got}/${c.item.need}`,COLS[c.side].cx,CAPY-36,20)}
 function drawBlob(b){
   const w=Math.sin(G.t*7+b.wob)*.08;ctx.save();ctx.translate(b.x,b.y);ctx.scale(1+w,1-w);
   const g=ctx.createRadialGradient(-b.r*.35,-b.r*.4,2,0,0,b.r);
@@ -766,7 +787,7 @@ function draw(dt){
   menuT+=dt;drawBg(dt);
   if(G){
     drawStack();drawCap();
-    G.blobs.forEach(drawBlob);G.gems.forEach(drawGem);
+    G.blobs.forEach(drawBlob);G.gems.forEach(drawGem);drawCounters();
     if(G.boss&&G.boss.hp>0){drawBoss(G.boss);drawBossHp(G.boss)}
     const m=glow(8),shot=bake('shot',-1.8-m,-7-m,3.6+2*m,12+2*m,()=>{ctx.fillStyle='#ffef9a';ctx.shadowColor='#ffcf4d';ctx.shadowBlur=8;ctx.fillRect(-1.8,-7,3.6,12)}),
       gshot=bake('gshot',-4.5-m,-4.5-m,9+2*m,9+2*m,()=>{ctx.fillStyle='#9ff3ff';ctx.shadowColor='#5ff0ff';ctx.shadowBlur=8;ctx.beginPath();ctx.arc(0,0,4.5,0,6.3);ctx.fill()});
