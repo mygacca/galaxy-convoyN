@@ -14,7 +14,8 @@ html,body{margin:0;height:100%;background:#07031a;overflow:hidden;font-family:"B
 canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .hidden{display:none!important}
 .screen{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;background:radial-gradient(ellipse at 50% 30%,rgba(60,25,140,.55),rgba(7,3,26,.88));backdrop-filter:blur(2px);text-align:center}
-h1{margin:0;font-size:clamp(38px,11vw,58px);line-height:1;font-weight:800;background:linear-gradient(180deg,#fff 10%,#9ff3ff 45%,#7b4dff 95%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 4px 0 #2a0f6e) drop-shadow(0 0 18px rgba(120,200,255,.5))}
+/* الهامش العلوي يتّسع لنقاط القاف والفاء: اللون لا يُرسم خارج صندوق العنوان */
+h1{margin:-.3em 0 0;padding-top:.3em;font-size:clamp(38px,11vw,58px);line-height:1;font-weight:800;background:linear-gradient(180deg,#fff 31%,#9ff3ff 58%,#7b4dff 96%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 4px 0 #2a0f6e) drop-shadow(0 0 18px rgba(120,200,255,.5))}
 h2{margin:0;font-size:32px;font-weight:800;text-shadow:0 3px 0 #2a0f6e}
 .sub{opacity:.85;font-size:17px;margin-top:-6px}
 .btn{font:inherit;font-weight:800;font-size:22px;border:0;border-radius:18px;padding:10px 30px;min-width:200px;color:var(--ink);background:linear-gradient(180deg,#fff27a,#ffb627);box-shadow:0 5px 0 #b06a00,0 8px 18px rgba(0,0,0,.4);cursor:pointer}
@@ -50,6 +51,13 @@ h2{margin:0;font-size:32px;font-weight:800;text-shadow:0 3px 0 #2a0f6e}
 .shopItem .tx b{font-size:18px}.shopItem .tx div{font-size:13px;opacity:.8}
 .shopItem button{font:inherit;font-weight:800;font-size:16px;border:0;border-radius:12px;padding:6px 10px;min-width:78px;background:linear-gradient(180deg,#fff27a,#ffb627);color:var(--ink);box-shadow:0 3px 0 #b06a00}
 .shopItem button:disabled{filter:grayscale(1);opacity:.5}
+.set{font:inherit;color:inherit;border:0;cursor:pointer}.set:active{background:rgba(255,255,255,.15)}
+.set .tx small{display:block;font-size:13px;opacity:.8}.set .go{font-size:26px;font-weight:800;line-height:1;opacity:.7;padding:0 6px}
+.sw{position:relative;flex:none;width:98px;height:38px;line-height:41px;border-radius:19px;padding-right:32px;text-align:center;font-size:17px;font-weight:800;background:rgba(0,0,0,.5);box-shadow:inset 0 0 0 2px rgba(255,255,255,.4)}
+.sw::before{content:"✕";position:absolute;top:5px;right:5px;width:28px;height:28px;line-height:30px;border-radius:50%;font-size:15px;background:#c3c7da;color:#2a2f4a}
+[aria-checked=true] .sw{background:#3ddc84;color:#04331a;box-shadow:none;padding:0 0 0 32px}
+[aria-checked=true] .sw::before{content:"✓";right:auto;left:5px;background:#fff;color:#0a7a3f}
+[aria-checked=false] .ic{filter:grayscale(1);opacity:.6}
 .stars{font-size:42px;letter-spacing:6px;color:#4a3a7a}.stars .on{color:var(--gold);text-shadow:0 0 14px rgba(255,211,77,.7)}
 .small{font-size:13px;opacity:.65;max-width:320px}
 .note{font-size:18px;line-height:1.6;max-width:330px}
@@ -81,12 +89,8 @@ h2{margin:0;font-size:32px;font-weight:800;text-shadow:0 3px 0 #2a0f6e}
     <div class="wallet"><span class="coin"></span> <span class="wCoins">0</span></div>
     <button class="btn" id="playBtn">العب</button>
     <div class="row">
-      <button class="btn alt" id="shopBtn" style="min-width:140px">الورشة</button>
-      <button class="btn ghost" id="soundBtn" style="min-width:110px">الصوت: تشغيل</button>
-    </div>
-    <div class="row">
-      <button class="btn ghost" id="resetBtn" style="min-width:0;font-size:15px;padding:6px 18px">البدء من جديد</button>
-      <button class="btn ghost hidden" id="statsBtn" style="min-width:0;font-size:15px;padding:6px 18px">الإحصاءات: إيقاف</button>
+      <button class="btn alt" id="shopBtn" style="min-width:130px;padding:10px 12px">الورشة</button>
+      <button class="btn ghost" id="settingsBtn" style="min-width:130px;padding:10px 12px">الإعدادات</button>
     </div>
     <div class="small">لعبة أصلية مستوحاة من نوع ألعاب «الممرّ والقافلة»؛ كل رسوماتها وشخصياتها وأسمائها مصمّمة خصيصاً.</div>
   </div>
@@ -119,7 +123,15 @@ h2{margin:0;font-size:32px;font-weight:800;text-shadow:0 3px 0 #2a0f6e}
     <div class="note">نجمع معلومات عن لعبك، مثل المراحل التي تلعبها ونتائجها ومدّتها، وعن أداء اللعبة على جهازك، لنجعل اللعبة أفضل.</div>
     <div class="note">لا نجمع اسمك ولا أي شيء يدلّ عليك. تُحفظ في جدول خاص بصاحب اللعبة عبر Google.</div>
     <div class="row"><button class="btn" id="consentYes" style="min-width:140px">موافق</button><button class="btn alt" id="consentNo" style="min-width:140px">لا أرغب</button></div>
-    <div class="small">يمكنك تغيير اختيارك من الشاشة الرئيسية.</div>
+    <div class="small">يمكنك تغيير اختيارك من الإعدادات.</div>
+  </div>
+
+  <div id="settings" class="screen hidden">
+    <h2>الإعدادات</h2>
+    <button class="shopItem set" id="soundBtn" role="switch"><span class="ic" aria-hidden="true">🔊</span><span class="tx"><b>الصوت</b></span><span class="sw" aria-hidden="true"></span></button>
+    <button class="shopItem set hidden" id="statsBtn" role="switch"><span class="ic" aria-hidden="true">📊</span><span class="tx"><b>الإحصاءات</b><small>تساعدنا على تحسين اللعبة، ولا&nbsp;تدلّ&nbsp;عليك</small></span><span class="sw" aria-hidden="true"></span></button>
+    <button class="shopItem set" id="resetBtn"><span class="ic" aria-hidden="true">🔄</span><span class="tx"><b>البدء من جديد</b><small>تصفير المراحل، أو كل شيء</small></span><span class="go" aria-hidden="true">‹</span></button>
+    <button class="btn ghost" data-go="menu">رجوع</button>
   </div>
 
   <div id="reset" class="screen hidden">
@@ -129,7 +141,7 @@ h2{margin:0;font-size:32px;font-weight:800;text-shadow:0 3px 0 #2a0f6e}
     <div class="small">تُقفل المراحل ما عدا الأولى، وتُمحى النجوم. تبقى العملات وترقيات الورشة.</div>
     <button class="btn danger" id="resetAll">كل شيء</button>
     <div class="small">المراحل والنجوم والعملات وترقيات الورشة، كأنك تلعب أول مرة.</div>
-    <button class="btn ghost" data-go="menu">إلغاء</button>
+    <button class="btn ghost" data-go="settings">إلغاء</button>
   </div>
 
   <div id="pause" class="screen hidden">
@@ -836,11 +848,11 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)return;if(
 addEventListener('pagehide',flushTM);
 
 /* ---------- UI ---------- */
-const screens=['menu','levels','shop','result','pause','reset','consent'];
+const screens=['menu','levels','shop','result','pause','settings','reset','consent'];
 function show(id){if(id&&id!=='pause'&&id!=='result'&&G&&G.state==='play')tmLevel('quit');
   screens.forEach(s=>$(s).classList.toggle('hidden',s!==id));
   document.querySelectorAll('.wCoins').forEach(el=>el.textContent=save.coins);
-  if(id==='levels')renderLevels();if(id==='shop')renderShop();
+  if(id==='levels')renderLevels();if(id==='shop')renderShop();if(id==='settings')renderSettings();
   if(id&&id!=='pause'){$('hud').classList.add('hidden');$('bossBar').classList.add('hidden');$('hint').classList.add('hidden');if(id!=='result')G=null}
 }
 let shopReturn='menu';
@@ -892,20 +904,22 @@ $('playBtn').onclick=()=>{audio();show('levels')};
 $('shopBtn').onclick=()=>{shopReturn='menu';show('shop')};
 $('shopBack').onclick=()=>show(shopReturn);
 document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{const t=b.dataset.go;if(t==='shop')shopReturn='levels';show(t)});
-function soundLabel(){$('soundBtn').textContent='الصوت: '+(save.sound?'تشغيل':'إيقاف')}
-$('soundBtn').onclick=()=>{save.sound=!save.sound;persist();soundLabel();audio();beep(600,.1,'triangle',.06)};
-soundLabel();
+/* الإعدادات: كل مفتاح يصف حالته بكلمة ولون وعلامة. الكلمة وصف للحالة (مشغّل، متوقف)، لا أمر (تشغيل، إيقاف) */
+function setSwitch(id,on,word){$(id).setAttribute('aria-checked',on);document.querySelector(`#${id} .sw`).textContent=word}
+function renderSettings(){const st=consent==='yes';
+  setSwitch('soundBtn',save.sound,save.sound?'مشغّل':'متوقف');document.querySelector('#soundBtn .ic').textContent=save.sound?'🔊':'🔇';
+  setSwitch('statsBtn',st,st?'مشغّلة':'متوقفة')}
+$('settingsBtn').onclick=()=>show('settings');
+$('soundBtn').onclick=()=>{save.sound=!save.sound;persist();renderSettings();audio();beep(600,.1,'triangle',.06)};
 /* البدء من جديد: all=false يصفّر المراحل والنجوم فقط، all=true يصفّر العملات والورشة أيضاً. الصوت يبقى. */
 function resetProgress(all){track('reset',{item:all?'all':'levels'});flushTM();save.unlocked=1;save.stars={};if(all){save.coins=0;save.up={dmg:0,rate:0,start:0}}
   persist();audio();beep(300,.2,'triangle',.06,.6);show('levels')}
 $('resetBtn').onclick=()=>show('reset');
-/* الموافقة على الإحصاءات: بطاقة عند أول فتح، ثم زر في الشاشة الرئيسية. لا يظهران إلا حيث يعمل الإرسال (TM_LIVE) */
-function statsLabel(){$('statsBtn').textContent='الإحصاءات: '+(consent==='yes'?'تشغيل':'إيقاف')}
+/* الموافقة على الإحصاءات: بطاقة عند أول فتح، ثم مفتاح في الإعدادات. لا يظهران إلا حيث يعمل الإرسال (TM_LIVE) */
 $('statsBtn').classList.toggle('hidden',!TM_LIVE);
-$('statsBtn').onclick=()=>{setConsent(consent!=='yes');statsLabel()};
-$('consentYes').onclick=()=>{setConsent(true);statsLabel();audio();show('menu')};
-$('consentNo').onclick=()=>{setConsent(false);statsLabel();audio();show('menu')};
-statsLabel();
+$('statsBtn').onclick=()=>{setConsent(consent!=='yes');renderSettings()};
+$('consentYes').onclick=()=>{setConsent(true);audio();show('menu')};
+$('consentNo').onclick=()=>{setConsent(false);audio();show('menu')};
 $('resetLevels').onclick=()=>resetProgress(false);
 $('resetAll').onclick=()=>resetProgress(true);
 
