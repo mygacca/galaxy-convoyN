@@ -189,7 +189,7 @@ function persist(){try{localStorage.setItem('galaxyConvoy.v2',JSON.stringify(sav
    قبل الموافقة، أو بعد الرفض أو الإيقاف: لا يُجمع شيء ولا يُرسل، ولا يُحفظ رقم للجهاز.
    ANALYTICS_URL فارغ، أو الصفحة ليست على https = لا يُرسل شيء. GAME_VERSION يُرفع عند كل تعديل في هذا الملف: يظهر في شاشة البداية ليُعرف أنها آخر نسخة، وبه تُقارن البيانات بين النسخ.
    لا أسماء ولا بيانات شخصية: رقم عشوائي للجهاز (galaxyConvoy.tm) ورقم عشوائي لكل زيارة. */
-const ANALYTICS_URL='https://script.google.com/macros/s/AKfycbykkkLVRPPaa2irN_rL1NTmEoOFVlJGY2Iae0ZFXHpYrmQ-DYQzW31JVgY30VC794ly/exec',GAME_VERSION='2027.01.01.3';
+const ANALYTICS_URL='https://script.google.com/macros/s/AKfycbykkkLVRPPaa2irN_rL1NTmEoOFVlJGY2Iae0ZFXHpYrmQ-DYQzW31JVgY30VC794ly/exec',GAME_VERSION='2027.01.01.4';
 // يُرسل من النسخة المنشورة (https) فقط: فتح الملف محلياً أو تشغيله على localhost أو في الاختبارات لا يرسل شيئاً إلى الجدول
 const TM_LIVE=!!ANALYTICS_URL&&location.protocol==='https:';
 const rid=n=>(Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2)).slice(0,n);
@@ -222,7 +222,7 @@ function setConsent(yes){consent=yes?'yes':'no';try{localStorage.setItem('galaxy
 function tmUp(){return{up_dmg:save.up.dmg,up_rate:save.up.rate,up_start:save.up.start,wallet:save.coins,unlocked:save.unlocked}}
 /* أعداد المرحلة الجارية (G.st). تُعدّ فقط ولا تؤثر في اللعب.
    pt: النقاط [الملتقطة، الضائعة] للزرقاء v والذهبية c والهاربة flee والحمراء x. curve: حجم القافلة عند البداية ثم كل 10 ثوانٍ */
-function tmStats(n){const z=()=>({norm:0,zig:0,split:0,mini:0,big:0});
+function tmStats(n){const z=()=>({norm:0,zig:0,split:0,mini:0,big:0,...(G.trip&&{s0:0,s1:0})}); // s0 و s1: هلاميتا العالم في الرحلة
   return{id:rid(8),kill:z(),leak:z(),waveLeak:[],bossLeak:0,lost:0,freed:0,up:{dmg:0,rate:0,spread:0},pt:{v:[0,0],c:[0,0],flee:[0,0],x:[0,0]},off:0,curve:[n],atBoss:'',leaves:0,fr:0,ft:0,wf:0,wt:0,low:0}}
 const tmKind=b=>b.big?'big':b.kind,tmPt=g=>G.st.pt[g.val<0?'x':g.flee?'flee':g.t];
 function tmLeak(b){const s=G.st;s.leak[tmKind(b)]++;if(G.boss)s.bossLeak++;else s.waveLeak[G.wi-1]=(s.waveLeak[G.wi-1]||0)+1}
@@ -238,7 +238,7 @@ function tmRow(result){
     vehicles:G.n,vehicles_max:G.nMax,vehicles_gained:s.freed,curve:s.curve.join(','),stacks:G.stack.broken,caps:G.cap.opened,guards:G.guards.length,got_dmg:s.up.dmg,got_rate:s.up.rate,got_spread:s.up.spread,
     boss:B?B.type:'',boss_vehicles:s.atBoss,boss_seconds:B?+(t-G.bossAt).toFixed(1):'',boss_left_pct:B?Math.round(100*Math.max(0,B.hp)/B.max):'',boss_shield:G.endShield!==undefined?G.endShield:B?+B.shield:'',boss_split:B?+B.split:'',
     off_road_pct:G.t?Math.round(100*s.off/t):0,leaves:s.leaves,fps_avg:s.ft?Math.round(s.fr*1000/s.ft):'',fps_low:s.low?Math.round(s.low):''};
-  if(G.trip)row.boss_heat=G.bossHeat;
+  if(G.trip){row.boss_heat=G.bossHeat;row.species=worldOf(G.L).sp.map(q=>q.a+'-'+q.m).join(',')}
   for(const k in s.kill){row['kills_'+k]=s.kill[k];row['leaked_'+k]=s.leak[k]}
   return Object.assign(row,tmUp())}
 function tmLevel(result,extra){if(!TM.on)return;
@@ -358,17 +358,36 @@ const LEVELS=LEVEL_INFO.length;
    لا يتكرر شيء قريباً: اللون يقفز 137.5 درجة كل مرة، وبقية القطع تُسحب من كيس (fromBag) لا يعيد قطعة حتى تنفد البقية.
    base: سرعات العالم كسرعات هذه المرحلة. waves: عدد الموجات، ثابت. hp و bossHp: الصحة عند الشدّة 1.
    grow: كم مركبة يُتوقع أن تزيد القافلة بين موجتين. rise: كم تزيد صحة الهلاميات من أول العالم إلى آخره، لأن الترقيات المؤقتة تقوّي القافلة.
-   STYLES طابع الموجات: k يضرب العدد و hp الصحة و big احتمال الكبيرة و width عرض الموجة. MIXES أنواع الهلاميات. bosses يضرب صحة كل زعيم ليتساوى الثلاثة. */
-const TRIP={base:13,waves:8,hp:190,bossHp:21000,grow:3.5,rise:.9,bosses:{king:.93,frost:.9,twin:1.12},min:.25,max:12,
-  fix:{heat:{lost:[3,8,14],by:[1.15,1.05,1,.9],down:.7},boss:{lost:[0,9,12],by:[1.05,.97,.92,.9],down:.6}}};
-RULES.trip={...RULES.ember,heat:null,peak:{...RULES.ember.peak,hp:1.7}};
+   STYLES طابع الموجات: k يضرب العدد و hp الصحة و big احتمال الكبيرة و width عرض الموجة. fix: أرقام التصحيح الذاتي (adaptTrip). */
+const TRIP={base:13,waves:8,hp:190,bossHp:21000,grow:3.5,rise:1.1,min:.25,max:12,
+  fix:{heat:{lost:[3,8,14],by:[1.15,1.05,1,.9],down:.75},boss:{lost:[0,9,12],by:[1.07,1,.94,.9],down:.65}}};
+RULES.trip={...RULES.ember,heat:null,peak:{...RULES.ember.peak,k:1.25,hp:2,first:.75}}; // first: الموجة الكبيرة الأولى أضعف، فهي تأتي قبل أن تجمع القافلة الترقيات
 const STYLES=[
   {k:1,hp:1,big:.45,width:[110,80]},
   {tip:'أسراب كثيرة',k:1.3,hp:.74,big:.1,width:[130,60]},
   {tip:'هلاميات ضخمة',k:.6,hp:1.2,big:1,width:[110,70]},
-  {tip:'أرتال متراصّة',k:.9,hp:.92,big:.3,width:[56,24]}
+  {tip:'أرتال متراصّة',k:.9,hp:.87,big:.3,width:[56,24]}
 ];
-const MIXES=[{zig:.35},{split:.35},{zig:.2,split:.3},{zig:.6},{zig:.1},{split:.5}],MIXHP=[1.04,.88,.97,1.08,1.02,.87]; // MIXHP: صحة كل مزيج، ليتساوى مع غيره
+/* هلاميات الرحلة: كل هلامية = جسم (BODIES) + حركة (MOVES) + قدرة (POWERS) + لون.
+   لكل عالم هلامية أصيلة s0، ومعها هلامية العالم السابق s1: واحدة جديدة وواحدة مألوفة. SHARES نسبتاهما، والباقي عادية.
+   name اسمها، و tip وصف يظهر أول العالم، و hp يضرب صحتها ليتساوى الجميع. */
+const MOVES={
+  none:{hp:1},zig:{name:'المتعرّجة',tip:'تتمايل وهي تنزل',hp:.91},
+  dash:{name:'المندفعة',tip:'تتمهّل ثم تندفع',hp:.95,slow:1.3,fast:.5,v:[.45,2.4]}, // ثوانٍ بطيئة ثم سريعة، وسرعتاهما
+  cross:{name:'الجوّالة',tip:'تجول بين حافتي الطريق',hp:.9,vx:62}
+};
+const POWERS={
+  none:{hp:1},split:{name:'المنقسمة',tip:'تنقسم إلى اثنتين',hp:.56},
+  armor:{name:'المدرّعة',tip:'صدفتها تصدّ أول الطلقات',hp:.86,shell:8}, // shell: كم طلقة تصدّها الصدفة، مهما كانت قوتها
+  ghost:{name:'الشبحية',tip:'تختفي فتعبرها الطلقات',hp:.88,every:2.4,hide:.9,near:130}, // تختفي hide ثانية من كل every، ولا تختفي قرب الحاجز
+  heal:{name:'المداوية',tip:'تداوي من حولها، فابدأ بها',hp:.74,every:1.2,part:.12,range:85} // تعيد part من الصحة لمن حولها
+};
+const BODIES=['jelly','spike','eye','horn','cube','wing'],SHARES=[[.35,.2],[.45,.15],[.3,.3]];
+/* زعماء الرحلة: كبير الهلامية الأصيلة في عالمه، ومعه قدرتان من CHIEF. hp يضرب صحته ليتساوى الأزواج */
+const CHIEF={shield:{name:'الدرع',shieldEvery:7,shieldFor:2.5,shieldDmg:.15},split:{name:'الانقسام',splitAt:.5,childR:46,spread:62},
+  summon:{name:'الاستدعاء',summon:1},charge:{name:'الاندفاع',charge:6,warn:.9,lunge:150,back:105}};
+const PAIRS=[['shield','split',.88],['summon','charge',.82],['shield','summon',.9],['split','charge',.86],['shield','charge',.77],['split','summon',.96]];
+const TITLES=['عملاق','طاغية','سلطان','جبّار','سيّد','حارس','زعيم','مارد'];
 // يمرّ الاسم على الأماكن العشرين كلها قبل أن يعيد واحداً، فلا يتكرر اسم عالم خلال 20 عالماً
 const PLACES=['وادي','خليج','مدار','حقول','شاطئ','واحة','بساتين','مرفأ','قلعة','حدائق','شلّالات','جزيرة','أعماق','صحراء','بحر','جبال','أفق','غابة','بوابة','كهوف'];
 const HUES=[['الياقوت','المرجان'],['الكهرمان','الزعفران'],['الليمون','الزبرجد'],['الريحان','الربيع'],['الزمرّد','النعناع'],['اليشم','الزيزفون'],['الفيروز','الندى'],['اللازورد','الكوبالت'],['النيلج','الغسق'],['الجمشت','الخزامى'],['الأرجوان','الأوركيد'],['الورد','الرمّان']]; // اسمان لكل 30 درجة من اللون، فيطابق الاسم لون العالم
@@ -378,19 +397,31 @@ function fromBag(list,k,salt){const n=list.length,b=Math.floor(k/n),bag=i=>shuff
   if(b&&a[0]===bag(b-1)[n-1])[a[0],a[1]]=[a[1],a[0]]; // أول قطعة ليست آخر قطعة في الكيس السابق
   return list[a[k%n]]}
 const isTrip=L=>L>LEVELS,made=new Map();
+// البذرتان 21 و60 مختارتان ليبتعد تكرار القدرة مع حركتها
+function speciesParts(k){const a=fromBag(Object.keys(POWERS),k,21),m=fromBag(Object.keys(MOVES),k,60);
+  return[a,a==='none'&&m==='none'?'dash':a==='ghost'&&m==='dash'?'zig':m,fromBag(BODIES,k,9)]} // من تختفي ثم تندفع لا يُرى اندفاعها، فليس عدلاً
+function makeSpecies(k){if(k<0)return{m:'zig',a:'none',body:'jelly',col:[...KINDS.zig.col,'#0e2a66'],name:KINDS.zig.name,tips:[KINDS.zig.tip],hp:1};
+  const[a,m,b]=speciesParts(k);let body=b;for(let d=1;d<8&&d<=k;d++)if(speciesParts(k-d).join()===[a,m,b].join())body=BODIES[(BODIES.indexOf(b)+1)%BODIES.length]; // فلا تعود الهلامية نفسها خلال 7 عوالم إلا نادراً جداً
+  const r=rng(k*4001+53);
+  let h=(200+k*137.508+150+r()*60)%360;if(h>85&&h<170)h=(h+85)%360; // بعيد عن لون العالم وعن خضرة العادية
+  const M=MOVES[m],P=POWERS[a];
+  return{m,a,body,col:[`hsl(${Math.round(h)},95%,84%)`,`hsl(${Math.round(h)},78%,46%)`,`hsl(${Math.round(h)},70%,17%)`],name:[P.name,M.name].filter(Boolean).join(' '),tips:[P.tip,M.tip].filter(Boolean),hp:M.hp*P.hp}}
+function makeChief(k,sp,gem){const[a,b,hp]=fromBag(PAIRS,k,4);
+  return Object.assign({name:`${fromBag(TITLES,k,10)} ${gem}`,tip:`يجمع ${CHIEF[a].name} و${CHIEF[b].name}`,key:a+'+'+b,col:sp.col,flash:'#fff',crown:['#ffd34d','#8a5a00'],hpMul:hp,body:sp.body},CHIEF[a],CHIEF[b],{name:`${fromBag(TITLES,k,10)} ${gem}`})}
 function makeWorld(L){let w=made.get(L);if(w)return w;
-  const k=L-LEVELS-1,r=rng(k*6151+977),h=(200+k*137.508)%360,h2=(h+[40,65,295,320][Math.floor(r()*4)])%360,dim=h>65&&h<170?.72:1,c=(H,S,L,A=1)=>`hsla(${Math.round(H)},${S}%,${L}%,${A})`;
-  w={name:`${PLACES[(k*7+Math.floor(k/20)*3)%20]} ${HUES[Math.floor(h/30)][Math.floor(r()*2)]}`,title:c(h,100,82),bg:[c(h,62,15*dim),c(h+18,60,22*dim),c(h-14,68,8*dim)],road:[c(h2,90,65,.1*dim),c(h2,90,62,.22*dim)],
+  const k=L-LEVELS-1,r=rng(k*6151+977),sp=[makeSpecies(k),makeSpecies(k-1)],share=fromBag(SHARES,k,2),h=(200+k*137.508)%360,h2=(h+[40,65,295,320][Math.floor(r()*4)])%360,dim=h>65&&h<170?.72:1,c=(H,S,L,A=1)=>`hsla(${Math.round(H)},${S}%,${L}%,${A})`;
+  const gem=HUES[Math.floor(h/30)][Math.floor(r()*2)];
+  w={name:`${PLACES[(k*7+Math.floor(k/20)*3)%20]} ${gem}`,title:c(h,100,82),bg:[c(h,62,15*dim),c(h+18,60,22*dim),c(h-14,68,8*dim)],road:[c(h2,90,65,.1*dim),c(h2,90,62,.22*dim)],
     glow:c(h2,100,68),edge:c(h2,100,80),dash:c(h2,100,90,.18),star:c(h,100,92),
-    mix:fromBag(MIXES,k,2),style:fromBag(STYLES,k,3),boss:fromBag(Object.keys(BOSSES),k,4),rules:'trip',
+    mix:{s0:share[0],s1:share[1]},sp,style:fromBag(STYLES,k,3),chief:makeChief(k,sp[0],gem),rules:'trip',
     decor:fromBag(DECOR,k,5),drift:fromBag(DRIFT,k,6),hue:h,hue2:h2,dim,seed:k*31+7}; // dim: العوالم الخضراء أغمق، لتبقى الهلاميات الخضراء واضحة
   if(made.size>6)made.clear();made.set(L,w);return w}
 /* أرقام العالم. صحة الهلاميات تتبع حجم القافلة المتوقع: من دخل بقافلة صغيرة يجد هلاميات أضعف حتى تكبر قافلته */
 function buildWorld(L,heat,bossHeat,n){const w0=makeWorld(L),S=w0.style,P=RULES.trip.peak,k0=L-LEVELS,r=rng(k0*9973+4177),N=TRIP.waves,waves=[];
   for(let w=0;w<N;w++){const p=w/(N-1),peak=w>1&&(N-1-w)%P.every===0,calm=w>2&&(N-w)%P.every===0,size=Math.min(MAXN,n+w*TRIP.grow)/MAXN;
     waves.push({peak,k:Math.max(3,Math.round(Math.min(RULES.trip.kMax,9+Math.floor(w*.8+r()*2))*S.k*(peak?P.k:calm?P.calm:1))),
-      hp:Math.max(1,Math.round(TRIP.hp*heat*size*(1+p*TRIP.rise)*S.hp*MIXHP[MIXES.indexOf(w0.mix)]*(peak?P.hp:1))),big:r()<S.big,width:S.width[0]+r()*S.width[1]})}
-  return{waves,bossHp:Math.round(TRIP.bossHp*bossHeat*TRIP.bosses[w0.boss]),stackSide:k0%2?0:1}}
+      hp:Math.max(1,Math.round(TRIP.hp*heat*size*(1+p*TRIP.rise)*S.hp*(peak?P.hp*(w<N-1?P.first:1):1))),big:r()<S.big,width:S.width[0]+r()*S.width[1]})}
+  return{waves,bossHp:Math.round(TRIP.bossHp*bossHeat),stackSide:k0%2?0:1}}
 /* تصحيح الشدّة بعد كل عالم: كم مركبة ضاعت، وأين. الموجات والزعيم يُضبطان كلٌّ وحده، فمن خسر أمام الزعيم لا تضعف له الموجات */
 function adaptTrip(won){const T=save.trip,lost={boss:G.boss?G.st.lost-G.lostBefore:0},set=(k,m)=>{T[k]=+clamp(T[k]*m,TRIP.min,TRIP.max).toFixed(3)};
   lost.heat=G.st.lost-lost.boss;
@@ -423,6 +454,7 @@ function startLevel(L,gate){ // gate: دخول العالم من البوابة�
   refillStack(false);newCap();
   const wd=worldOf(L);addText(ROAD_C,H*.26,trip?`العالم ${lvInfo(L).w+1}`:wd.name,wd.title,18,2.2);addText(ROAD_C,H*.26+32,lvInfo(L).name,'#fff',30,2.2);
   if(trip&&wd.style.tip)addText(ROAD_C,H*.26+62,wd.style.tip,wd.title,17,2.2);
+  if(trip){const q=wd.sp[0],y=save.trip.at===1?H*.56:H*.42;addText(ROAD_C,y,'هلامية هذا العالم','#fff',16,3.6);addText(ROAD_C,y+27,q.name,q.col[0],q.name.length>14?20:24,3.6);q.tips.forEach((t,i)=>addText(ROAD_C,y+52+i*21,t,'#fff',15,3.6))}
   if(trip&&save.trip.at===1)['رحلة بلا نهاية','مركباتك تعبر معك','والترقيات تبقى في عالمها'].forEach((t,i)=>addText(ROAD_C,H*.42+i*25,t,i?'#bff8ff':'#fff',i?16:18,4.2));
   if(L===1){addText(ROAD_C,H*.40,'التقط النقاط من الجانبين','#fff',18,4.2);addText(ROAD_C,H*.40+26,'الزرقاء تحرّر المركبات','#bff8ff',16,4.2);
     addText(ROAD_C,H*.40+48,'الذهبية تفتح الكبسولة','#ffe27a',16,4.2);addText(ROAD_C,H*.40+70,'الحمراء تُنقص العدّاد','#ff8a9a',16,4.2)}
@@ -529,13 +561,25 @@ function gemTarget(t){if(t==='v')return{x:COLS[G.stack.side].cx,y:G.stack.items.
 function mkBlob(x,y,hp,big,kind='norm'){const v=40+baseOf(G.L)*1.5+R()*10;
   const b={x:clamp(x,ROAD_L+14,ROAD_R-14),y,hp,max:hp,big,kind,r:big?24:kind==='mini'?9:13,vy:big?v*.7:v,wob:R()*6,flash:0,bite:big?3:1};
   if(kind==='zig'){b.zx=b.x;b.ph=R()*6.283}
+  if(kind==='s0'||kind==='s1'){const q=b.sp=worldOf(G.L).sp[+kind[1]];b.r=14;b.age=R()*2.4;
+    if(q.m==='zig'){b.zx=b.x;b.ph=R()*6.283}if(q.m==='cross')b.vx=(R()<.5?-1:1)*MOVES.cross.vx;
+    if(q.a==='armor')b.shell=POWERS.armor.shell}
   return b}
+/* حركة هلامية الرحلة وقدرتها في كل لحظة. تعيد ما يُضرب في سرعة نزولها */
+function speciesStep(b,dt){const q=b.sp,t=b.age+=dt;
+  if(q.a==='ghost'){const P=POWERS.ghost;b.fade=t%P.every>P.every-P.hide&&b.y<FY-P.near}
+  if(q.a==='heal'){const P=POWERS.heal;b.pulse=Math.max(0,(b.pulse||0)-dt*1.6);b.cd=(b.cd===undefined?P.every:b.cd)-dt;
+    if(b.cd<=0&&b.y>0){b.cd=P.every;for(const o of G.blobs)if(o!==b&&o.hp<o.max&&!(G.t-o.cured<P.every*.9)&&Math.hypot(o.x-b.x,o.y-b.y)<P.range){o.cured=G.t;o.hp=Math.min(o.max,o.hp+o.max*P.part); // لا يتراكم دواء المداويات المتجاورات
+      b.pulse=1;burst(o.x,o.y,'#9dffb0',3,40)}}}
+  if(q.m==='cross'){b.x+=b.vx*dt;if(b.x<ROAD_L+14||b.x>ROAD_R-14){b.x=clamp(b.x,ROAD_L+14,ROAD_R-14);b.vx=-b.vx}}
+  if(q.m==='dash'){const M=MOVES.dash;return M.v[+(t%(M.slow+M.fast)>M.slow)]}
+  return 1}
 function pickKind(){const m=worldOf(G.L).mix,q=R();let acc=0;
   for(const k in m){acc+=m[k];if(q<acc)return k}return 'norm'}
 function spawnWave(w){
   const cx=ROAD_L+w.width/2+R()*(ROAD_R-ROAD_L-w.width);
   const coin=w.peak&&rulesOf(G.L).peak.coin;
-  for(let i=0;i<w.k;i++){const row=Math.floor(i/6),kind=pickKind(),hp=kind==='split'?Math.max(1,Math.round(w.hp*KINDS.split.hp)):w.hp;
+  for(let i=0;i<w.k;i++){const row=Math.floor(i/6),kind=pickKind(),q=G.trip&&kind!=='norm'?worldOf(G.L).sp[+kind[1]]:null,hp=kind==='split'||q?Math.max(1,Math.round(w.hp*(q?q.hp:KINDS.split.hp))):w.hp;
     G.blobs.push(mkBlob(cx-w.width/2+R()*w.width,-24-row*30-R()*10,hp,false,kind));if(coin)G.blobs[G.blobs.length-1].coin=coin}
   if(w.big)G.blobs.push(mkBlob(cx,-40-Math.ceil(w.k/6)*30,w.hp*5,true));
   addText(ROAD_C,150,`${w.peak?'الموجة الكبيرة':'الموجة'} ${G.wi+1} من ${G.waves.length}`,w.peak?'#ffb0b8':'#ffd34d',22,1.4);sfx.wave();
@@ -543,17 +587,23 @@ function spawnWave(w){
 /* الزعيم: G.boss يحمل الصحة الكلية (hp و max) والموضع المركزي (x و y)، وأجسامه في bodies.
    الملك وعملاق الصقيع جسم واحد؛ ملك الجمر يصير جسمين عند splitAt من صحته. */
 function spawnBoss(){
-  const T=BOSSES[worldOf(G.L).boss],hp=Math.round(G.bossHp*T.hpMul);
-  G.bossAt=G.t;G.st.atBoss=G.n;G.lostBefore=G.st.lost;G.boss={type:worldOf(G.L).boss,x:ROAD_C,y:-90,hp,max:hp,spawnT:3,cyc:T.shieldEvery?T.shieldEvery-T.shieldFor:0,shield:false,split:false,
+  const T=G.trip?worldOf(G.L).chief:BOSSES[worldOf(G.L).boss],hp=Math.round(G.bossHp*T.hpMul);
+  G.bossAt=G.t;G.st.atBoss=G.n;G.lostBefore=G.st.lost;G.boss={type:G.trip?T.key:worldOf(G.L).boss,T,x:ROAD_C,y:-90,hp,max:hp,spawnT:3,cyc:T.shieldEvery?T.shieldEvery-T.shieldFor:0,shield:false,split:false,
     bodies:[{x:ROAD_C,y:-90,r:62,hp,flash:0,o:0}]};
   $('bossName').textContent=T.name;$('bossBar').classList.remove('hidden');sfx.boss();
   addText(ROAD_C,H*.35,T.name+' قادم!','#ff9be6',26,1.8);
   if(T.tip)addText(ROAD_C,H*.35+30,T.tip,'#fff',16,2.6);
 }
+/* اندفاع الزعيم: يرتجف warn ثانية مع ضوء أحمر، ثم ينقضّ lunge بكسل، ثم يتراجع back. إن لمس الحاجز تسري قاعدة touch */
+function chargeStep(B,T,dt){if(B.push>0||B.y<125){B.ct=T.charge*.6;B.rush=0;return}
+  if(B.rush>0){const d=Math.min(B.rush,360*dt);B.rush-=d;B.y+=d;if(B.rush<=0)B.retreat=T.back;return}
+  if(B.retreat>0){const d=Math.min(B.retreat,130*dt);B.retreat-=d;B.y-=d;return}
+  B.ct-=dt;const w=B.ct<T.warn;if(w&&!B.warned){B.warned=true;sfx.peak();addText(ROAD_C,H*.2,'سيندفع!','#ffb0b8',24,T.warn)}
+  if(w)B.x+=(R()-.5)*9;if(B.ct<=0){B.ct=T.charge;B.warned=false;B.rush=T.lunge}}
 function bossAlive(){return G.boss.bodies.filter(o=>o.hp>0)}
-function splitBoss(){const B=G.boss,T=BOSSES.twin,o=B.bodies[0],h=o.hp/2;B.split=true;
+function splitBoss(){const B=G.boss,T=B.T,o=B.bodies[0],h=o.hp/2;B.split=true;
   B.bodies=[-1,1].map(d=>({x:o.x,y:o.y,r:T.childR,hp:h,flash:.1,o:0,side:d}));
-  burst(o.x,o.y,'#ffb36b',40,280);sfx.boss();G.shake=.25;addText(ROAD_C,H*.3,'انقسم إلى توأمين!','#ffbe7a',24,1.6)}
+  burst(o.x,o.y,G.trip?T.col[1]:'#ffb36b',40,280);sfx.boss();G.shake=.25;addText(ROAD_C,H*.3,'انقسم إلى توأمين!','#ffbe7a',24,1.6)}
 
 function fire(){
   const pos=roverPos().slice(0,G.n-hiddenRovers()),shooters=pos.slice(0,10),per=G.dmg*G.n/shooters.length;
@@ -564,17 +614,17 @@ function fire(){
   sfx.shot();
 }
 function guardTarget(){
-  let best=null;for(const b of G.blobs)if(b.y>10&&(!best||b.y>best.y))best=b;
+  let best=null;for(const b of G.blobs)if(b.y>10&&!b.fade&&(!best||b.y>best.y))best=b;
   if(best)return best;if(G.boss&&G.boss.hp>0&&G.boss.y>0)return bossAlive()[0]||null;return null;
 }
 
 function burst(x,y,col,n=12,sp=160){for(let i=0;i<n;i++){const a=R()*6.283,s=sp*(.3+R());G.parts.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:.4+R()*.4,max:.8,col,r:2+R()*3})}}
 function addText(x,y,t,col='#fff',size=20,life=1){G.texts.push({x,y,t,col,size,life,max:life})}
 function killBlob(i){const b=G.blobs[i];G.blobs.splice(i,1);G.st.kill[tmKind(b)]++;
-  const col=b.big?'#ff7fe0':b.kind==='norm'?'#8dff6b':KINDS[b.kind==='mini'?'split':b.kind].col[0];
+  const col=b.big?'#ff7fe0':b.tint||b.sp?(b.tint||b.sp.col)[0]:b.kind==='norm'?'#8dff6b':KINDS[b.kind==='mini'?'split':b.kind].col[0];
   burst(b.x,b.y,col,b.big?22:10);G.coins+=b.big?4:b.kind==='mini'?0:b.coin||1;sfx.pop();
-  if(b.kind==='split'){const hp=Math.max(1,Math.round(b.max*KINDS.split.childHp));
-    for(const d of [-12,12]){const m=mkBlob(b.x+d,b.y,hp,false,'mini');m.vy=b.vy*1.05;G.blobs.push(m)}}}
+  if(b.kind==='split'||b.sp&&b.sp.a==='split'){const hp=Math.max(1,Math.round(b.max*KINDS.split.childHp));
+    for(const d of [-12,12]){const m=mkBlob(b.x+d,b.y,hp,false,'mini');m.vy=b.vy*1.05;if(b.sp)m.tint=b.sp.col;G.blobs.push(m)}}}
 function lose(n){G.st.lost+=Math.min(n,G.n);G.n=Math.max(0,G.n-n);G.shake=.3;sfx.hurt()}
 
 /* البوابة: بعد سقوط زعيم العالم تنزل على الطريق، وتعبرها القافلة إلى العالم التالي دون توقف */
@@ -616,10 +666,10 @@ function update(dt){
 
   const tx=clamp(G.x,ROAD_L+14,ROAD_R-14);
   for(let i=G.blobs.length-1;i>=0;i--){
-    const b=G.blobs[i];b.y+=b.vy*dt;b.flash=Math.max(0,b.flash-dt);
-    const px=b.kind==='zig'?'zx':'x';
-    if(b.y>H*.4)b[px]+=Math.sign(tx-b[px])*Math.min(Math.abs(tx-b[px]),(b.big?14:24)*dt);
-    if(b.kind==='zig')b.x=clamp(b.zx+KINDS.zig.amp*Math.sin(G.t*KINDS.zig.freq+b.ph),ROAD_L+14,ROAD_R-14);
+    const b=G.blobs[i],zig=b.kind==='zig'||b.sp&&b.sp.m==='zig';b.y+=b.vy*dt*(b.sp?speciesStep(b,dt):1);b.flash=Math.max(0,b.flash-dt);
+    const px=zig?'zx':'x';
+    if(b.y>H*.4&&!b.vx)b[px]+=Math.sign(tx-b[px])*Math.min(Math.abs(tx-b[px]),(b.big?14:24)*dt);
+    if(zig)b.x=clamp(b.zx+KINDS.zig.amp*Math.sin(G.t*KINDS.zig.freq+b.ph),ROAD_L+14,ROAD_R-14);
     if(G.n>0&&b.y+b.r>=FY-12){G.blobs.splice(i,1);tmLeak(b);burst(b.x,FY-12,'#ff7b7b',14);lose(b.bite);addText(b.x,FY-30,`-${b.bite}`,'#ff7b7b',24)}
   }
 
@@ -643,15 +693,17 @@ function update(dt){
 
   const B=G.boss;
   if(B&&B.hp>0){
-    const T=BOSSES[B.type],alive=bossAlive();
+    const T=B.T,alive=bossAlive();
     if(B.push>0){const d=Math.min(B.push,420*dt);B.push-=d;B.y-=d}else B.y+=(B.y<130?45:7+baseOf(G.L)*.4)*dt;
     B.x=ROAD_C+Math.sin(G.t*.8)*40;
+    if(T.charge)chargeStep(B,T,dt);
     if(T.shieldEvery&&B.y>60){B.cyc+=dt;B.shield=B.cyc%T.shieldEvery>T.shieldEvery-T.shieldFor}
     for(const o of alive){o.flash=Math.max(0,o.flash-dt);
       const tgt=alive.length>1?o.side*T.spread:0;o.o+=(tgt-o.o)*Math.min(1,dt*3);o.x=B.x+o.o;o.y=B.y}
     B.spawnT-=dt;
     if(B.spawnT<=0&&B.y>60){const E=baseOf(G.L);B.spawnT=Math.max(1.2,2.8-E*.08);const hp=Math.round((4+(E-1)*2.8)*2.6*(G.trip?G.bossHeat:1));
-      for(let k=0;k<2+Math.floor(E/4);k++){const o=alive[k%alive.length],m=mkBlob(o.x+(R()-.5)*90*o.r/62,o.y+o.r*.5,hp,false);m.vy=52+R()*12;G.blobs.push(m)}}
+      for(let k=0;k<2+Math.floor(E/4)+(T.summon||0);k++){const o=alive[k%alive.length],q=T.summon&&k<2?worldOf(G.L).sp[0]:null,m=mkBlob(o.x+(R()-.5)*90*o.r/62,o.y+o.r*.5,q?Math.round(hp*q.hp):hp,false,q?'s0':'norm');m.vy=52+R()*12;G.blobs.push(m)}
+      if(T.summon){burst(B.x,B.y+40,T.col[0],14,150)}}
     if(G.n>0&&!(B.push>0)&&alive.some(o=>o.y+o.r*.85>=FY-12)){const touch=rulesOf(G.L).touch;G.shake=.6;sfx.hurt();
       if(touch&&G.n>touch.lose){G.st.lost+=touch.lose;G.n-=touch.lose;B.push=touch.back;burst(G.x,FY,'#ff7b7b',26,200);
         addText(G.x,FY-30,`‎−${touch.lose}`,'#ff7b7b',30,1.2);addText(ROAD_C,H*.7,'صدّته القافلة!','#fff',22,1.4)}
@@ -681,14 +733,16 @@ function update(dt){
 function hit(b){
   const B=G.boss;
   if(B&&B.hp>0)for(const o of B.bodies){if(o.hp<=0)continue;const dx=b.x-o.x,dy=b.y-o.y;
-    if(dx*dx+dy*dy<o.r*o.r){const T=BOSSES[B.type],d=B.shield?b.dmg*T.shieldDmg:b.dmg;
+    if(dx*dx+dy*dy<o.r*o.r){const T=B.T,d=B.shield?b.dmg*T.shieldDmg:b.dmg;
       o.hp-=d;o.flash=.06;if(R()<(B.shield?.4:.15))burst(b.x,b.y,B.shield?'#eafcff':T.col[0],2,80);
       if(o.hp<=0){B.x=o.x;B.y=o.y;if(B.bodies.some(q=>q.hp>0)){burst(o.x,o.y,T.col[1],30,260);sfx.block()}}
       B.hp=B.bodies.reduce((a,q)=>a+Math.max(0,q.hp),0);
       if(T.splitAt&&!B.split&&B.hp>0&&B.hp<=B.max*T.splitAt)splitBoss();
       return true}}
   for(let i=0;i<G.blobs.length;i++){const o=G.blobs[i],dx=b.x-o.x,dy=b.y-o.y,rr=o.r+3;
-    if(dx*dx+dy*dy<rr*rr){o.hp-=b.dmg;o.flash=.06;if(o.hp<=0)killBlob(i);return true}}
+    if(dx*dx+dy*dy<rr*rr){if(o.fade)continue;
+      if(o.shell>0){if(!--o.shell){burst(o.x,o.y,'#eaf6ff',9,130);sfx.block()}return true} // الصدفة تصدّ الطلقة كلها
+      o.hp-=b.dmg;o.flash=.06;if(o.hp<=0)killBlob(i);return true}}
   return false; // الطلقات لا تمسّ الجوائز: تُكتسب بالتقاط النقاط
 }
 
@@ -735,7 +789,7 @@ function drawGate(){const y=gateY(),th=makeWorld(G.L+1),m=glow(18)+6;if(y<-80)re
 const LANE={v:'110,220,255',c:'255,200,80','':'160,230,255'},laneLit=[0,0];
 function drawBg(dt){
   const th=G?worldOf(G.L):WORLDS[0];
-  if(bakedWorld!==th){bakedWorld=th;for(const k of ['sky','road','gate'])baked.delete(k)}
+  if(bakedWorld!==th){bakedWorld=th;for(const k of [...baked.keys()])if(k==='sky'||k==='road'||k==='gate'||k.startsWith('sp '))baked.delete(k)}
   stamp(bake('sky',0,0,W,H,()=>{const g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,th.bg[0]);g.addColorStop(.6,th.bg[1]);g.addColorStop(1,th.bg[2]);
     ctx.fillStyle=g;ctx.fillRect(0,0,W,H);if(th.decor)drawDecor(th)},true));
   const dr=DRIFTS[th.drift]||DRIFTS.star;
@@ -862,13 +916,43 @@ function drawCap(){
 function drawCounters(){const s=G.stack,it=s.items[0],c=G.cap;
   if(it){const x=COLS[s.side].cx,y=stackY(0);txt(`‎+${it.v}`,x+25,y-5,19,'#fff','#0d3a5a',4);txt(`${it.got}/${it.need}`,x,y+12,12,'#ffd34d','#0d2a3a',3)}
   if(c.item)txt(`${c.item.got}/${c.item.need}`,COLS[c.side].cx,CAPY-36,20)}
-function drawBlob(b){
+/* أجسام هلاميات الرحلة. تُرسم بنصف قطر 40 حول المركز، مرة واحدة داخل bake، ثم تُصغَّر للهلامية وتُكبَّر للزعيم (chief) */
+function paintBody(body,col,chief){const r=40,eye=(x,y,q,px=0)=>{ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(x,y,q,0,6.3);ctx.fill();ctx.fillStyle='#16102a';ctx.beginPath();ctx.arc(x+px,y+q*.2,q*.5,0,6.3);ctx.fill()},
+    g=ctx.createRadialGradient(-14,-16,4,0,0,r*1.15);g.addColorStop(0,col[0]);g.addColorStop(.75,col[1]);g.addColorStop(1,col[2]);
+  ctx.fillStyle=g;ctx.strokeStyle=col[2];ctx.lineWidth=4;ctx.lineJoin=ctx.lineCap='round';const shape=f=>{ctx.beginPath();f();ctx.closePath();ctx.fill();ctx.stroke()};
+  if(body==='jelly'){ctx.strokeStyle=col[1];ctx.lineWidth=8;for(let i=-2;i<3;i++){ctx.beginPath();ctx.moveTo(i*14,12);ctx.quadraticCurveTo(i*14+(i%2?9:-9),28,i*15,44);ctx.stroke()}
+    ctx.strokeStyle=col[2];ctx.lineWidth=4;shape(()=>{ctx.arc(0,0,r,Math.PI,0);for(let i=0;i<4;i++)ctx.quadraticCurveTo(r-i*20-10,26,r-(i+1)*20,10)})}
+  if(body==='spike')shape(()=>{for(let i=0;i<22;i++){const a=i*Math.PI/11,q=i%2?r*.78:r*1.16;ctx.lineTo(Math.cos(a)*q,Math.sin(a)*q)}});
+  if(body==='eye')shape(()=>ctx.arc(0,0,r,0,6.283));
+  if(body==='horn'){const f=ctx.fillStyle;ctx.fillStyle='#fff3d6';for(const d of [-1,1])shape(()=>{ctx.moveTo(d*14,-28);ctx.quadraticCurveTo(d*20,-52,d*38,-54);ctx.quadraticCurveTo(d*40,-36,d*33,-18)});
+    ctx.fillStyle=f;shape(()=>{ctx.arc(0,0,r,Math.PI,0);ctx.lineTo(r*.9,24);ctx.quadraticCurveTo(0,46,-r*.9,24)})}
+  if(body==='cube')shape(()=>{const q=35,k=12;ctx.moveTo(-q+k,-q);ctx.arcTo(q,-q,q,q,k);ctx.arcTo(q,q,-q,q,k);ctx.arcTo(-q,q,-q,-q,k);ctx.arcTo(-q,-q,q,-q,k)});
+  if(body==='wing'){const f=ctx.fillStyle;ctx.fillStyle=col[0];ctx.globalAlpha=.8;for(const d of [-1,1])shape(()=>{ctx.moveTo(d*18,-4);ctx.quadraticCurveTo(d*44,-46,d*60,-22);ctx.quadraticCurveTo(d*56,-6,d*48,2);ctx.quadraticCurveTo(d*48,14,d*18,14)});
+    ctx.globalAlpha=1;ctx.fillStyle=f;shape(()=>ctx.ellipse(0,0,28,38,0,0,6.283))}
+  ctx.fillStyle='rgba(255,255,255,.35)';ctx.beginPath();ctx.ellipse(-15,-24,9,5,-.6,0,6.3);ctx.fill();
+  if(body==='eye'){eye(0,-9,18,2)}else if(body==='cube'){eye(-13,-13,8,1);eye(13,-13,8,1)}else if(body==='wing'){eye(-10,-13,8);eye(10,-13,8)}else{eye(-13,-9,10,1);eye(13,-9,10,1)}
+  if(chief){ctx.strokeStyle='#16102a';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(-26,-25);ctx.lineTo(-7,-19);ctx.moveTo(26,-25);ctx.lineTo(7,-19);ctx.stroke();
+    ctx.fillStyle='#ffd34d';ctx.strokeStyle='#8a5a00';ctx.lineWidth=2;ctx.beginPath();const y=body==='horn'?-34:-32;ctx.moveTo(-18,y);ctx.lineTo(-20,y-18);ctx.lineTo(-9,y-9);ctx.lineTo(0,y-22);ctx.lineTo(9,y-9);ctx.lineTo(20,y-18);ctx.lineTo(18,y);ctx.closePath();ctx.fill();ctx.stroke()}
+  if(body==='horn'&&!chief){ctx.fillStyle='#fff';for(const d of [-1,1]){ctx.beginPath();ctx.moveTo(d*6,10);ctx.lineTo(d*14,10);ctx.lineTo(d*10,20);ctx.fill()}}
+}
+// صورة الجسم بحجمه. white: وميض الإصابة، وهو الشكل نفسه بالأبيض
+function bodyStamp(body,col,r,chief,white){const k=r/40,m=Math.ceil(66*k),h=Math.ceil(64*k);
+  return bake(`sp ${body} ${col[1]} ${r} ${white?1:0}${chief?1:0}`,-m,-h,2*m,2*h,()=>{ctx.scale(k,k);paintBody(body,white?['#fff','#fff','#e8e4f4']:col,chief)})}
+function drawSpecies(b){const q=b.sp,w=Math.sin(G.t*7+b.wob)*.08;
+  ctx.save();ctx.translate(b.x,b.y);
+  if(b.pulse>0){ctx.globalAlpha=b.pulse*.5;ctx.strokeStyle='#9dffb0';ctx.lineWidth=3;ctx.beginPath();ctx.arc(0,0,POWERS.heal.range*(1.05-b.pulse),0,6.3);ctx.stroke()}
+  ctx.globalAlpha=b.fade?.22:1;ctx.scale(1+w,1-w);stamp(bodyStamp(q.body,q.col,b.r+2,false,b.flash>0));
+  if(q.a==='heal'){ctx.fillStyle='#fff';ctx.fillRect(-2,-b.r-9,4,10);ctx.fillRect(-5,-b.r-6,10,4)}
+  if(b.shell>0){ctx.strokeStyle='rgba(235,248,255,.35)';ctx.lineWidth=4;ctx.beginPath();ctx.arc(0,0,b.r+5,0,6.3);ctx.stroke();
+    ctx.strokeStyle='#eefaff';ctx.beginPath();const a=Math.PI*b.shell/POWERS.armor.shell;ctx.arc(0,0,b.r+5,Math.PI/2-a,Math.PI/2+a);ctx.stroke()} // ما بقي من الصدفة
+  ctx.restore();ctx.globalAlpha=b.fade?.35:1;txt(Math.ceil(b.hp),b.x,b.y+b.r*.5,11,'#fff','#1a0c3d',3);ctx.globalAlpha=1}
+function drawBlob(b){if(b.sp)return drawSpecies(b);
   const w=Math.sin(G.t*7+b.wob)*.08;ctx.save();ctx.translate(b.x,b.y);ctx.scale(1+w,1-w);
   const g=ctx.createRadialGradient(-b.r*.35,-b.r*.4,2,0,0,b.r);
   if(b.flash>0){g.addColorStop(0,'#fff');g.addColorStop(1,'#fff')}
   else if(b.big){g.addColorStop(0,'#ffc2f1');g.addColorStop(1,'#b0269a')}
   else if(b.kind==='norm'){g.addColorStop(0,'#d2ffb8');g.addColorStop(1,'#26a845')}
-  else{const c=KINDS[b.kind==='mini'?'split':b.kind].col;g.addColorStop(0,c[0]);g.addColorStop(1,c[1])}
+  else{const c=b.tint||KINDS[b.kind==='mini'?'split':b.kind].col;g.addColorStop(0,c[0]);g.addColorStop(1,c[1])}
   ctx.fillStyle=g;ctx.beginPath();ctx.arc(0,0,b.r,Math.PI,0);
   const n=5;for(let i=0;i<=n;i++){const x=b.r-i*2*b.r/n;ctx.quadraticCurveTo(x+b.r/n*.5,b.r*1.05+(i%2?3:-1),x,b.r*.8)}
   ctx.closePath();ctx.fill();
@@ -879,7 +963,7 @@ function drawBlob(b){
   ctx.restore();
   txt(Math.ceil(b.hp),b.x,b.y+b.r*.45,b.big?16:b.kind==='mini'?9:11,'#fff','#1a0c3d',3);
 }
-function drawBoss(Bs){const T=BOSSES[Bs.type];
+function drawBoss(Bs){const T=Bs.T;
   for(const o of Bs.bodies)if(o.hp>0){drawBossBody(o,T);if(Bs.shield)drawShield(o)}
 }
 function drawShield(o){
@@ -889,7 +973,12 @@ function drawShield(o){
     ctx.beginPath();for(let i=0;i<6;i++){const a=i*Math.PI/3;ctx.lineTo(Math.cos(a)*r,Math.sin(a)*r)}ctx.closePath();ctx.fill();ctx.stroke()}));
   ctx.restore();
 }
-function drawBossBody(o,T){const k=o.r/62,r=62;  // يُرسم بمقياس الزعيم الأصلي (نصف قطر 62) ثم يُصغَّر
+function drawBossBody(o,T){
+  if(T.body){const w=Math.sin(G.t*3)*.05,B=G.boss,hot=T.charge&&(B.rush>0||B.warned);ctx.save();ctx.translate(o.x,o.y);
+    if(hot){ctx.globalAlpha=.35+.25*Math.sin(G.t*22);ctx.fillStyle='#ff3c5a';ctx.beginPath();ctx.arc(0,0,o.r*1.25,0,6.3);ctx.fill();ctx.globalAlpha=1}
+    ctx.scale(1+w,1-w);stamp(bodyStamp(T.body,T.col,o.r,true));
+    if(o.flash>0){ctx.globalAlpha=.3;stamp(bodyStamp(T.body,T.col,o.r,true,true))}ctx.restore();return} // وميض خفيف: الطلقات متواصلة، فلا يضيع لونه
+  const k=o.r/62,r=62;  // يُرسم بمقياس الزعيم الأصلي (نصف قطر 62) ثم يُصغَّر
   ctx.save();ctx.translate(o.x,o.y);const w=Math.sin(G.t*3)*.05;ctx.scale(k*(1+w),k*(1-w));
   const g=ctx.createRadialGradient(-20,-25,6,0,0,62);
   if(o.flash>0){g.addColorStop(0,'#fff');g.addColorStop(1,T.flash)}else{g.addColorStop(0,T.col[0]);g.addColorStop(.6,T.col[1]);g.addColorStop(1,T.col[2])}
