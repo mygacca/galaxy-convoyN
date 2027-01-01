@@ -45,6 +45,9 @@ h2{margin:0;font-size:32px;font-weight:800;text-shadow:0 3px 0 #2a0f6e}
 .lv small{position:absolute;bottom:3px;left:0;right:0;font-size:11px;color:var(--gold);letter-spacing:1px}.lv small i{font-style:normal;color:#fff;opacity:.3}.lv.won{line-height:1;padding-bottom:9px}
 .lv.locked{background:rgba(255,255,255,.08);box-shadow:none;color:rgba(255,255,255,.35);cursor:default}
 .lv.cur{outline:3px solid var(--gold)}
+.trip{grid-column:1/-1;font:inherit;color:var(--ink);border:0;border-radius:16px;padding:6px 10px 5px;margin-top:4px;cursor:pointer;line-height:1.3;background:linear-gradient(90deg,#ffd34d,#ff8fd8 50%,#7fe9ff);box-shadow:0 4px 0 #4b2b8a}
+.trip b{display:block;font-size:20px;font-weight:800}.trip small{display:block;font-size:14px;font-weight:700}
+.trip.locked{background:rgba(255,255,255,.08);box-shadow:none;color:rgba(255,255,255,.55);cursor:default}
 .shopItem{display:flex;align-items:center;gap:12px;width:100%;max-width:340px;background:rgba(255,255,255,.08);border-radius:16px;padding:10px 12px;text-align:right}
 .shopItem .ic{font-size:26px;width:44px;height:44px;border-radius:12px;display:grid;place-items:center;background:rgba(255,255,255,.12);flex:none}
 .shopItem .tx{flex:1;line-height:1.25}
@@ -67,7 +70,7 @@ h2{margin:0;font-size:32px;font-weight:800;text-shadow:0 3px 0 #2a0f6e}
 .small{font-size:13px;opacity:.65;max-width:320px}
 #ver{font-size:15px;line-height:1.2;font-weight:700;color:#9ff3ff;margin-top:-4px}
 @media(max-height:600px){#result{gap:8px}#rMore{margin-top:-4px}}
-@media(max-height:520px){#menu,#consent{gap:8px}#consent .note{font-size:17px;line-height:1.4}
+@media(max-height:520px){#menu,#consent{gap:8px}#levels{gap:5px;padding:6px 20px}#levels h2{font-size:22px;line-height:1.2}#levels .wallet{font-size:16px;padding:1px 14px}#levels .btn{padding:5px 20px;font-size:16px}#grid{gap:5px}.world{font-size:14px;margin:0 2px -3px}.lv{aspect-ratio:1.25}.trip{margin-top:0;padding:3px 10px 2px}.trip b{font-size:17px}.trip small{font-size:13px}#consent .note{font-size:17px;line-height:1.4}
   #result{gap:6px;padding:8px}#result h2{font-size:22px;line-height:1.4}.stars{font-size:32px;line-height:1.2}#ask{padding:5px 8px 7px}#ask b{margin-bottom:3px}#askBtns button{font-size:14px}}
 .note{font-size:18px;line-height:1.6;max-width:330px}
 </style>
@@ -78,7 +81,7 @@ h2{margin:0;font-size:32px;font-weight:800;text-shadow:0 3px 0 #2a0f6e}
 
   <div id="hud" class="hidden">
     <button id="pauseBtn" aria-label="إيقاف مؤقت">II</button>
-    <div class="pill">المرحلة <span id="hLvl">1</span></div>
+    <div class="pill"><span id="hKind">المرحلة</span> <span id="hLvl">1</span></div>
     <div class="prog"><i id="hProg"></i></div>
     <div class="pill"><span class="coin"></span> <span id="hCoins">0</span></div>
   </div>
@@ -151,9 +154,9 @@ h2{margin:0;font-size:32px;font-weight:800;text-shadow:0 3px 0 #2a0f6e}
     <h2>البدء من جديد</h2>
     <div class="sub">اختر ما تريد تصفيره، ولا يمكن التراجع عنه.</div>
     <button class="btn" id="resetLevels">المراحل فقط</button>
-    <div class="small">تُقفل المراحل ما عدا الأولى، وتُمحى النجوم. تبقى العملات وترقيات الورشة.</div>
+    <div class="small">تُقفل المراحل ما عدا الأولى، وتُمحى النجوم، وتعود الرحلة إلى أولها. تبقى العملات وترقيات الورشة.</div>
     <button class="btn danger" id="resetAll">كل شيء</button>
-    <div class="small">المراحل والنجوم والعملات وترقيات الورشة، كأنك تلعب أول مرة.</div>
+    <div class="small">المراحل والنجوم والرحلة والعملات وترقيات الورشة، كأنك تلعب أول مرة.</div>
     <button class="btn ghost" data-go="settings">إلغاء</button>
   </div>
 
@@ -174,8 +177,11 @@ const wrap=$('wrap'),cv=$('c');let ctx=cv.getContext('2d'); // ctx يتبدّل 
 let scaleX=1;
 
 /* ---------- save ---------- */
-let save={coins:0,unlocked:1,stars:{},heat:{},up:{dmg:0,rate:0,start:0},sound:true};
-try{const s=JSON.parse(localStorage.getItem('galaxyConvoy.v2'));if(s)save=Object.assign(save,s,{up:Object.assign(save.up,s.up||{})});}catch(e){}
+let save={coins:0,unlocked:1,stars:{},heat:{},up:{dmg:0,rate:0,start:0},trip:null,sound:true};
+/* trip: الرحلة اللانهائية. at: رقم العالم الحالي فيها (1 أولها)، n: المركبات عند دخوله، top: أطول عبور متواصل، heat و boss: شدّة الموجات والزعيم */
+const newTrip=()=>({at:1,n:0,top:0,heat:1,boss:1});save.trip=newTrip();
+try{const s=JSON.parse(localStorage.getItem('galaxyConvoy.v2'));if(s)save=Object.assign(save,s,{up:Object.assign(save.up,s.up||{}),trip:Object.assign(save.trip,s.trip||{})});}catch(e){}
+{const T=save.trip,D=newTrip();for(const k in D)if(!(Number.isFinite(T[k])&&T[k]>=(k==='n'||k==='top'?0:.01)))T[k]=D[k];T.at=Math.max(1,Math.floor(T.at))} // رقم تالف في الحفظ يعود إلى أوله
 function persist(){try{localStorage.setItem('galaxyConvoy.v2',JSON.stringify(save))}catch(e){}}
 
 /* ---------- analytics ----------
@@ -183,7 +189,7 @@ function persist(){try{localStorage.setItem('galaxyConvoy.v2',JSON.stringify(sav
    قبل الموافقة، أو بعد الرفض أو الإيقاف: لا يُجمع شيء ولا يُرسل، ولا يُحفظ رقم للجهاز.
    ANALYTICS_URL فارغ، أو الصفحة ليست على https = لا يُرسل شيء. GAME_VERSION يُرفع عند كل تعديل في هذا الملف: يظهر في شاشة البداية ليُعرف أنها آخر نسخة، وبه تُقارن البيانات بين النسخ.
    لا أسماء ولا بيانات شخصية: رقم عشوائي للجهاز (galaxyConvoy.tm) ورقم عشوائي لكل زيارة. */
-const ANALYTICS_URL='https://script.google.com/macros/s/AKfycbykkkLVRPPaa2irN_rL1NTmEoOFVlJGY2Iae0ZFXHpYrmQ-DYQzW31JVgY30VC794ly/exec',GAME_VERSION='2027.01.01.2';
+const ANALYTICS_URL='https://script.google.com/macros/s/AKfycbykkkLVRPPaa2irN_rL1NTmEoOFVlJGY2Iae0ZFXHpYrmQ-DYQzW31JVgY30VC794ly/exec',GAME_VERSION='2027.01.01.3';
 // يُرسل من النسخة المنشورة (https) فقط: فتح الملف محلياً أو تشغيله على localhost أو في الاختبارات لا يرسل شيئاً إلى الجدول
 const TM_LIVE=!!ANALYTICS_URL&&location.protocol==='https:';
 const rid=n=>(Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2)).slice(0,n);
@@ -232,6 +238,7 @@ function tmRow(result){
     vehicles:G.n,vehicles_max:G.nMax,vehicles_gained:s.freed,curve:s.curve.join(','),stacks:G.stack.broken,caps:G.cap.opened,guards:G.guards.length,got_dmg:s.up.dmg,got_rate:s.up.rate,got_spread:s.up.spread,
     boss:B?B.type:'',boss_vehicles:s.atBoss,boss_seconds:B?+(t-G.bossAt).toFixed(1):'',boss_left_pct:B?Math.round(100*Math.max(0,B.hp)/B.max):'',boss_shield:G.endShield!==undefined?G.endShield:B?+B.shield:'',boss_split:B?+B.split:'',
     off_road_pct:G.t?Math.round(100*s.off/t):0,leaves:s.leaves,fps_avg:s.ft?Math.round(s.fr*1000/s.ft):'',fps_low:s.low?Math.round(s.low):''};
+  if(G.trip)row.boss_heat=G.bossHeat;
   for(const k in s.kill){row['kills_'+k]=s.kill[k];row['leaked_'+k]=s.leak[k]}
   return Object.assign(row,tmUp())}
 function tmLevel(result,extra){if(!TM.on)return;
@@ -265,6 +272,7 @@ const sfx={
   win(){[523,659,784,1046].forEach((f,i)=>setTimeout(()=>beep(f,.18,'triangle',.08),i*120))},
   gem(){const n=performance.now();if(n-lastGem<60)return;lastGem=n;beep(988,.06,'triangle',.05,1.4);setTimeout(()=>beep(1480,.07,'triangle',.04,1.2),45)},
   bad(){beep(260,.18,'sawtooth',.05,.55)},
+  gate(){[392,523,784,1175].forEach((f,i)=>setTimeout(()=>beep(f,.3,'sine',.07,1.5),i*90))},
   lose(){[400,300,200].forEach((f,i)=>setTimeout(()=>beep(f,.25,'sawtooth',.06),i*160))}
 };
 
@@ -344,12 +352,58 @@ const LEVEL_INFO=[
   {w:2,name:'الأفق المشتعل',intro:'split',pow:1.6},{w:2,name:'مطر الشهب',pow:1.9},{w:2,name:'وادي الجمر',pow:1.85},{w:2,name:'الحصن الأخير',pow:1.87},{w:2,name:'معركة المجرّة',pow:1.89}
 ];
 const LEVELS=LEVEL_INFO.length;
-const lvInfo=L=>LEVEL_INFO[L-1];
-const worldOf=L=>WORLDS[lvInfo(L).w];
+/* ---------- الرحلة اللانهائية ----------
+   بعد آخر مرحلة عوالم لا تنتهي، عالم واحد لكل رقم: المرحلة LEVELS+1 هي أول عالم في الرحلة، وهكذا.
+   كل عالم يتولّد من رقمه وحده (rng)، فهو نفسه عند كل اللاعبين ويمكن اختباره قبل أن يصل إليه أحد.
+   لا يتكرر شيء قريباً: اللون يقفز 137.5 درجة كل مرة، وبقية القطع تُسحب من كيس (fromBag) لا يعيد قطعة حتى تنفد البقية.
+   base: سرعات العالم كسرعات هذه المرحلة. waves: عدد الموجات، ثابت. hp و bossHp: الصحة عند الشدّة 1.
+   grow: كم مركبة يُتوقع أن تزيد القافلة بين موجتين. rise: كم تزيد صحة الهلاميات من أول العالم إلى آخره، لأن الترقيات المؤقتة تقوّي القافلة.
+   STYLES طابع الموجات: k يضرب العدد و hp الصحة و big احتمال الكبيرة و width عرض الموجة. MIXES أنواع الهلاميات. bosses يضرب صحة كل زعيم ليتساوى الثلاثة. */
+const TRIP={base:13,waves:8,hp:190,bossHp:21000,grow:3.5,rise:.9,bosses:{king:.93,frost:.9,twin:1.12},min:.25,max:12,
+  fix:{heat:{lost:[3,8,14],by:[1.15,1.05,1,.9],down:.7},boss:{lost:[0,9,12],by:[1.05,.97,.92,.9],down:.6}}};
+RULES.trip={...RULES.ember,heat:null,peak:{...RULES.ember.peak,hp:1.7}};
+const STYLES=[
+  {k:1,hp:1,big:.45,width:[110,80]},
+  {tip:'أسراب كثيرة',k:1.3,hp:.74,big:.1,width:[130,60]},
+  {tip:'هلاميات ضخمة',k:.6,hp:1.2,big:1,width:[110,70]},
+  {tip:'أرتال متراصّة',k:.9,hp:.92,big:.3,width:[56,24]}
+];
+const MIXES=[{zig:.35},{split:.35},{zig:.2,split:.3},{zig:.6},{zig:.1},{split:.5}],MIXHP=[1.04,.88,.97,1.08,1.02,.87]; // MIXHP: صحة كل مزيج، ليتساوى مع غيره
+// يمرّ الاسم على الأماكن العشرين كلها قبل أن يعيد واحداً، فلا يتكرر اسم عالم خلال 20 عالماً
+const PLACES=['وادي','خليج','مدار','حقول','شاطئ','واحة','بساتين','مرفأ','قلعة','حدائق','شلّالات','جزيرة','أعماق','صحراء','بحر','جبال','أفق','غابة','بوابة','كهوف'];
+const HUES=[['الياقوت','المرجان'],['الكهرمان','الزعفران'],['الليمون','الزبرجد'],['الريحان','الربيع'],['الزمرّد','النعناع'],['اليشم','الزيزفون'],['الفيروز','الندى'],['اللازورد','الكوبالت'],['النيلج','الغسق'],['الجمشت','الخزامى'],['الأرجوان','الأوركيد'],['الورد','الرمّان']]; // اسمان لكل 30 درجة من اللون، فيطابق الاسم لون العالم
+const DECOR=['planet','ring','moons','spiral','aurora','sun','rocks','lines'],DRIFT=['star','snow','streak','spark'];
+function shuffled(n,seed){const r=rng(seed),a=Array.from({length:n},(_,i)=>i);for(let i=n-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function fromBag(list,k,salt){const n=list.length,b=Math.floor(k/n),bag=i=>shuffled(n,i*7919+salt*104729),a=bag(b);
+  if(b&&a[0]===bag(b-1)[n-1])[a[0],a[1]]=[a[1],a[0]]; // أول قطعة ليست آخر قطعة في الكيس السابق
+  return list[a[k%n]]}
+const isTrip=L=>L>LEVELS,made=new Map();
+function makeWorld(L){let w=made.get(L);if(w)return w;
+  const k=L-LEVELS-1,r=rng(k*6151+977),h=(200+k*137.508)%360,h2=(h+[40,65,295,320][Math.floor(r()*4)])%360,dim=h>65&&h<170?.72:1,c=(H,S,L,A=1)=>`hsla(${Math.round(H)},${S}%,${L}%,${A})`;
+  w={name:`${PLACES[(k*7+Math.floor(k/20)*3)%20]} ${HUES[Math.floor(h/30)][Math.floor(r()*2)]}`,title:c(h,100,82),bg:[c(h,62,15*dim),c(h+18,60,22*dim),c(h-14,68,8*dim)],road:[c(h2,90,65,.1*dim),c(h2,90,62,.22*dim)],
+    glow:c(h2,100,68),edge:c(h2,100,80),dash:c(h2,100,90,.18),star:c(h,100,92),
+    mix:fromBag(MIXES,k,2),style:fromBag(STYLES,k,3),boss:fromBag(Object.keys(BOSSES),k,4),rules:'trip',
+    decor:fromBag(DECOR,k,5),drift:fromBag(DRIFT,k,6),hue:h,hue2:h2,dim,seed:k*31+7}; // dim: العوالم الخضراء أغمق، لتبقى الهلاميات الخضراء واضحة
+  if(made.size>6)made.clear();made.set(L,w);return w}
+/* أرقام العالم. صحة الهلاميات تتبع حجم القافلة المتوقع: من دخل بقافلة صغيرة يجد هلاميات أضعف حتى تكبر قافلته */
+function buildWorld(L,heat,bossHeat,n){const w0=makeWorld(L),S=w0.style,P=RULES.trip.peak,k0=L-LEVELS,r=rng(k0*9973+4177),N=TRIP.waves,waves=[];
+  for(let w=0;w<N;w++){const p=w/(N-1),peak=w>1&&(N-1-w)%P.every===0,calm=w>2&&(N-w)%P.every===0,size=Math.min(MAXN,n+w*TRIP.grow)/MAXN;
+    waves.push({peak,k:Math.max(3,Math.round(Math.min(RULES.trip.kMax,9+Math.floor(w*.8+r()*2))*S.k*(peak?P.k:calm?P.calm:1))),
+      hp:Math.max(1,Math.round(TRIP.hp*heat*size*(1+p*TRIP.rise)*S.hp*MIXHP[MIXES.indexOf(w0.mix)]*(peak?P.hp:1))),big:r()<S.big,width:S.width[0]+r()*S.width[1]})}
+  return{waves,bossHp:Math.round(TRIP.bossHp*bossHeat*TRIP.bosses[w0.boss]),stackSide:k0%2?0:1}}
+/* تصحيح الشدّة بعد كل عالم: كم مركبة ضاعت، وأين. الموجات والزعيم يُضبطان كلٌّ وحده، فمن خسر أمام الزعيم لا تضعف له الموجات */
+function adaptTrip(won){const T=save.trip,lost={boss:G.boss?G.st.lost-G.lostBefore:0},set=(k,m)=>{T[k]=+clamp(T[k]*m,TRIP.min,TRIP.max).toFixed(3)};
+  lost.heat=G.st.lost-lost.boss;
+  if(!won)return set(G.boss?'boss':'heat',TRIP.fix[G.boss?'boss':'heat'].down);
+  for(const k in lost){const F=TRIP.fix[k],i=F.lost.findIndex(n=>lost[k]<=n);set(k,F.by[i<0?3:i])}}
+const lvInfo=L=>isTrip(L)?{w:WORLDS.length+L-LEVELS-1,name:makeWorld(L).name}:LEVEL_INFO[L-1];
+const worldOf=L=>isTrip(L)?makeWorld(L):WORLDS[lvInfo(L).w];
+const baseOf=L=>isTrip(L)?TRIP.base:L; // رقم المرحلة في معادلات السرعة والمكافأة: يثبت في الرحلة حتى لا تكبر بلا حدّ
+const tripOpen=()=>!!save.stars[LEVELS];
 const rulesOf=L=>RULES[worldOf(L).rules];
 /* الشدّة محفوظة لكل مرحلة (save.heat)، والمرحلة التي لم تُلعب تأخذ شدّة أقرب مرحلة قبلها.
    هكذا تنتقل مع اللاعب، ومن يعود إلى مرحلة قديمة ليجمع العملات لا تصعب عليه المرحلة التي وصل إليها. */
-function heatOf(L){const h=rulesOf(L).heat;if(!h)return 1;for(let i=L;i>0;i--)if(save.heat[i])return save.heat[i];return h.start}
+function heatOf(L){if(isTrip(L))return save.trip.heat;const h=rulesOf(L).heat;if(!h)return 1;for(let i=L;i>0;i--)if(save.heat[i])return save.heat[i];return h.start}
 function adapt(won){const h=rulesOf(G.L).heat;if(h)save.heat[G.L]=+clamp(G.heat*(won?G.n>=h.easy?h.up:1:h.down),h.min,h.max).toFixed(2)}
 
 /* ---------- state ---------- */
@@ -358,21 +412,24 @@ const keys={l:false,r:false};
 const stars=Array.from({length:90},()=>({x:R()*W,y:R()*H,z:.2+R()*.8}));
 const deco=Array.from({length:10},(_,i)=>({x:i%2?R()*44+8:W-8-R()*44,y:R()*H,s:10+R()*16,h:R()*360,rot:R()*6}));
 
-function startLevel(L){
+function startLevel(L,gate){ // gate: دخول العالم من البوابة، فيه موضع القافلة وعدد العوالم التي عبرتها متواصلة
   if(G&&G.state==='play')tmLevel('restart');
-  const heat=heatOf(L),lv=buildLevel(L,heat);
-  G={L,heat,waves:lv.waves,wi:0,waveT:2.2,bossHp:lv.bossHp,bossT:-1,n:2+save.up.start,x:ROAD_C,
+  const trip=isTrip(L),n0=2+save.up.start,n=trip?clamp(save.trip.n,n0,MAXN):n0,heat=heatOf(L),lv=trip?buildWorld(L,heat,save.trip.boss,n):buildLevel(L,heat);
+  G={L,heat,waves:lv.waves,wi:0,waveT:2.2,bossHp:lv.bossHp,bossT:-1,n,x:gate?gate.x:ROAD_C,
      dmg:1+save.up.dmg*.5,rate:3+save.up.rate*.45,spread:false,fireT:.2,
      bullets:[],blobs:[],boss:null,guards:[],parts:[],texts:[],fly:[],gems:[],gemT:.8,coins:0,ovf:0,t:0,state:'play',endT:0,shake:0,hintT:4.5,shown:false,
      stack:{side:lv.stackSide,broken:0,items:[]},cap:{side:1-lv.stackSide,opened:0,item:null,respawn:0,bank:0}};
+  if(trip){G.trip=true;G.bossHeat=save.trip.boss;G.run=gate?gate.run:0;G.veil=gate?1:0;G.idx0=Math.round(Math.max(0,n-7)/1.75)}
   refillStack(false);newCap();
-  const wd=worldOf(L);addText(ROAD_C,H*.26,wd.name,wd.title,18,2.2);addText(ROAD_C,H*.26+32,lvInfo(L).name,'#fff',30,2.2);
+  const wd=worldOf(L);addText(ROAD_C,H*.26,trip?`العالم ${lvInfo(L).w+1}`:wd.name,wd.title,18,2.2);addText(ROAD_C,H*.26+32,lvInfo(L).name,'#fff',30,2.2);
+  if(trip&&wd.style.tip)addText(ROAD_C,H*.26+62,wd.style.tip,wd.title,17,2.2);
+  if(trip&&save.trip.at===1)['رحلة بلا نهاية','مركباتك تعبر معك','والترقيات تبقى في عالمها'].forEach((t,i)=>addText(ROAD_C,H*.42+i*25,t,i?'#bff8ff':'#fff',i?16:18,4.2));
   if(L===1){addText(ROAD_C,H*.40,'التقط النقاط من الجانبين','#fff',18,4.2);addText(ROAD_C,H*.40+26,'الزرقاء تحرّر المركبات','#bff8ff',16,4.2);
     addText(ROAD_C,H*.40+48,'الذهبية تفتح الكبسولة','#ffe27a',16,4.2);addText(ROAD_C,H*.40+70,'الحمراء تُنقص العدّاد','#ff8a9a',16,4.2)}
   const intro=lvInfo(L).intro;if(intro){const k=KINDS[intro];addText(ROAD_C,H*.42,'هلامية جديدة','#fff',16,3.4);addText(ROAD_C,H*.42+26,k.name,k.col[0],24,3.4);addText(ROAD_C,H*.42+52,k.tip,'#fff',15,3.4)}
   paused=false;
-  show(null);$('hud').classList.remove('hidden');$('hint').classList.remove('hidden');$('bossBar').classList.add('hidden');
-  $('hLvl').textContent=L;
+  show(null);$('hud').classList.remove('hidden');$('hint').classList.toggle('hidden',trip);$('bossBar').classList.add('hidden');
+  $('hKind').textContent=trip?'العالم':'المرحلة';$('hLvl').textContent=trip?lvInfo(L).w+1:L;
   G.nMax=G.n;G.bossAt=0;G.st=tmStats(G.n);tmKeep();
 }
 
@@ -387,7 +444,7 @@ function roverPos(){const out=[];
 function stackY(i){return STACKY-i*STEP+G.stack.items[i].off}
 function refillStack(drop){const s=G.stack;
   while(s.items.length<5){const idx=s.broken+s.items.length,q=R(),v=q<.2?3:q<.45?1:2;
-    s.items.push({v,need:vNeed(idx,v),got:0,flash:0,off:drop?-STEP:0,cracks:mkCracks(idx,80,40,5,4)})}}
+    s.items.push({v,need:vNeed(idx+(G.idx0||0),v),got:0,flash:0,off:drop?-STEP:0,cracks:mkCracks(idx,80,40,5,4)})}}
 function newCap(){const c=G.cap,kinds=['dmg','rate','guard','spread'];
   let k;
   if(rulesOf(G.L).bag){ // كيس فيه الأنواع الأربعة بترتيب عشوائي، يُملأ من جديد حين يفرغ. الأولى حارس كما في بقية المراحل
@@ -469,7 +526,7 @@ function gemTarget(t){if(t==='v')return{x:COLS[G.stack.side].cx,y:G.stack.items.
 
 /* enemies */
 /* kind: 'norm' عادية، 'zig' متعرّجة، 'split' منقسمة، 'mini' نصف منقسمة */
-function mkBlob(x,y,hp,big,kind='norm'){const v=40+G.L*1.5+R()*10;
+function mkBlob(x,y,hp,big,kind='norm'){const v=40+baseOf(G.L)*1.5+R()*10;
   const b={x:clamp(x,ROAD_L+14,ROAD_R-14),y,hp,max:hp,big,kind,r:big?24:kind==='mini'?9:13,vy:big?v*.7:v,wob:R()*6,flash:0,bite:big?3:1};
   if(kind==='zig'){b.zx=b.x;b.ph=R()*6.283}
   return b}
@@ -487,7 +544,7 @@ function spawnWave(w){
    الملك وعملاق الصقيع جسم واحد؛ ملك الجمر يصير جسمين عند splitAt من صحته. */
 function spawnBoss(){
   const T=BOSSES[worldOf(G.L).boss],hp=Math.round(G.bossHp*T.hpMul);
-  G.bossAt=G.t;G.st.atBoss=G.n;G.boss={type:worldOf(G.L).boss,x:ROAD_C,y:-90,hp,max:hp,spawnT:3,cyc:T.shieldEvery?T.shieldEvery-T.shieldFor:0,shield:false,split:false,
+  G.bossAt=G.t;G.st.atBoss=G.n;G.lostBefore=G.st.lost;G.boss={type:worldOf(G.L).boss,x:ROAD_C,y:-90,hp,max:hp,spawnT:3,cyc:T.shieldEvery?T.shieldEvery-T.shieldFor:0,shield:false,split:false,
     bodies:[{x:ROAD_C,y:-90,r:62,hp,flash:0,o:0}]};
   $('bossName').textContent=T.name;$('bossBar').classList.remove('hidden');sfx.boss();
   addText(ROAD_C,H*.35,T.name+' قادم!','#ff9be6',26,1.8);
@@ -520,12 +577,18 @@ function killBlob(i){const b=G.blobs[i];G.blobs.splice(i,1);G.st.kill[tmKind(b)]
     for(const d of [-12,12]){const m=mkBlob(b.x+d,b.y,hp,false,'mini');m.vy=b.vy*1.05;G.blobs.push(m)}}}
 function lose(n){G.st.lost+=Math.min(n,G.n);G.n=Math.max(0,G.n-n);G.shake=.3;sfx.hurt()}
 
+/* البوابة: بعد سقوط زعيم العالم تنزل على الطريق، وتعبرها القافلة إلى العالم التالي دون توقف */
+const GATE=2.6,gateY=()=>-90+(FY+90)*easeIO(clamp((GATE-.5-G.endT)/1.7,0,1));
+function passGate(){const T=save.trip,run=G.run+1,x=G.x;
+  G.coins+=G.n;adaptTrip(true);save.coins+=G.coins;T.at=G.L-LEVELS+1;T.n=G.n;T.top=Math.max(T.top,run);persist();tmLevel('won');
+  sfx.gate();startLevel(G.L+1,{x,run})}
+
 /* ---------- update ---------- */
 function update(dt){
   G.t+=dt;if(G.n>G.nMax)G.nMax=G.n;
   if(G.state==='play'){const s=G.st;if(G.x<ROAD_L||G.x>ROAD_R)s.off+=dt;if(G.t>=s.curve.length*10){s.curve.push(G.n);tmKeep()}}
   if(G.hintT>0){G.hintT-=dt;if(G.hintT<=0)$('hint').classList.add('hidden')}
-  G.shake=Math.max(0,G.shake-dt);G.warnT=Math.max(0,(G.warnT||0)-dt);
+  G.shake=Math.max(0,G.shake-dt);if(G.veil>0)G.veil=Math.max(0,G.veil-dt*1.8);G.warnT=Math.max(0,(G.warnT||0)-dt);
 
   if(G.state==='play'){
     if(G.wi<G.waves.length){const next=G.waves[G.wi],warn=next.peak?rulesOf(G.L).peak.warn:0;
@@ -581,14 +644,14 @@ function update(dt){
   const B=G.boss;
   if(B&&B.hp>0){
     const T=BOSSES[B.type],alive=bossAlive();
-    if(B.push>0){const d=Math.min(B.push,420*dt);B.push-=d;B.y-=d}else B.y+=(B.y<130?45:7+G.L*.4)*dt;
+    if(B.push>0){const d=Math.min(B.push,420*dt);B.push-=d;B.y-=d}else B.y+=(B.y<130?45:7+baseOf(G.L)*.4)*dt;
     B.x=ROAD_C+Math.sin(G.t*.8)*40;
     if(T.shieldEvery&&B.y>60){B.cyc+=dt;B.shield=B.cyc%T.shieldEvery>T.shieldEvery-T.shieldFor}
     for(const o of alive){o.flash=Math.max(0,o.flash-dt);
       const tgt=alive.length>1?o.side*T.spread:0;o.o+=(tgt-o.o)*Math.min(1,dt*3);o.x=B.x+o.o;o.y=B.y}
     B.spawnT-=dt;
-    if(B.spawnT<=0&&B.y>60){B.spawnT=Math.max(1.2,2.8-G.L*.08);const hp=Math.round((4+(G.L-1)*2.8)*2.6);
-      for(let k=0;k<2+Math.floor(G.L/4);k++){const o=alive[k%alive.length],m=mkBlob(o.x+(R()-.5)*90*o.r/62,o.y+o.r*.5,hp,false);m.vy=52+R()*12;G.blobs.push(m)}}
+    if(B.spawnT<=0&&B.y>60){const E=baseOf(G.L);B.spawnT=Math.max(1.2,2.8-E*.08);const hp=Math.round((4+(E-1)*2.8)*2.6*(G.trip?G.bossHeat:1));
+      for(let k=0;k<2+Math.floor(E/4);k++){const o=alive[k%alive.length],m=mkBlob(o.x+(R()-.5)*90*o.r/62,o.y+o.r*.5,hp,false);m.vy=52+R()*12;G.blobs.push(m)}}
     if(G.n>0&&!(B.push>0)&&alive.some(o=>o.y+o.r*.85>=FY-12)){const touch=rulesOf(G.L).touch;G.shake=.6;sfx.hurt();
       if(touch&&G.n>touch.lose){G.st.lost+=touch.lose;G.n-=touch.lose;B.push=touch.back;burst(G.x,FY,'#ff7b7b',26,200);
         addText(G.x,FY-30,`‎−${touch.lose}`,'#ff7b7b',30,1.2);addText(ROAD_C,H*.7,'صدّته القافلة!','#fff',22,1.4)}
@@ -605,10 +668,11 @@ function update(dt){
 
   if(G.state==='play'){
     if(G.n<=0){G.state='lost';G.endT=1.1;G.endAt=G.t;G.endShield=B?+B.shield:'';burst(G.x,FY,'#ff7b7b',40,260);sfx.lose()}
-    else if(B&&B.hp<=0){G.state='won';G.endT=1.6;G.endAt=G.t;G.endShield=+B.shield;sfx.win();
+    else if(B&&B.hp<=0){G.state='won';G.endT=G.trip?GATE:1.6;G.endAt=G.t;G.endShield=+B.shield;sfx.win();
       for(let k=0;k<5;k++)burst(B.x+(R()-.5)*80,B.y+(R()-.5)*80,k%2?'#ff7fe0':'#ffd34d',30,300);
-      G.coins+=20+G.L*6;G.blobs.forEach(b=>burst(b.x,b.y,'#8dff6b',8));G.blobs=[];$('bossBar').classList.add('hidden');$('bossBar').classList.remove('shield')}
-  }else{G.endT-=dt;if(G.endT<=0&&!G.shown){G.shown=true;finish()}}
+      G.coins+=20+baseOf(G.L)*6;G.blobs.forEach(b=>burst(b.x,b.y,'#8dff6b',8));G.blobs=[];$('bossBar').classList.add('hidden');$('bossBar').classList.remove('shield')}
+  }else{G.endT-=dt;if(G.trip&&G.state==='won'&&!G.told){G.told=true;addText(ROAD_C,H*.3,`عبرت ${worldOf(G.L).name}!`,worldOf(G.L).title,26,1.9);addText(ROAD_C,H*.3+32,'البوابة أمامك','#fff',18,1.9)}
+    if(G.endT<=0&&!G.shown){G.shown=true;if(G.trip&&G.state==='won'){passGate();return}finish()}}
 
   const prog=(Math.max(0,G.wi-(G.wi<G.waves.length||G.blobs.length?1:0))+(B?1-Math.max(0,B.hp)/B.max:0))/(G.waves.length+1);
   $('hProg').style.width=Math.min(100,100*prog)+'%';
@@ -647,14 +711,36 @@ const glow=blur=>blur*1.6*W/cv.width; // عرض هامش التوهّج بوحد
 // داخل bake: يبقى التوهّج وحده في الصورة، ويقع الشكل نفسه خارجها
 function shadowOnly(scale=1){ctx.shadowOffsetX=cv.width*2;ctx.translate(-W*2/scale,0)}
 let bakedWorld=null;
+// حركة ما يسبح في السماء: سرعته وعرضه وطوله وتمايله. السالب يصعد
+const DRIFTS={star:{v:1,w:1,h:1,a:1},snow:{v:3,w:1.7,h:1,a:.75,sway:9},streak:{v:22,w:.8,h:14,a:.45},spark:{v:-4,w:1.2,h:1.6,a:.9,sway:5}};
+/* معالم سماء العالم المتولّد. تُرسم مرة واحدة داخل صورة السماء، فلا كلفة لها في كل إطار. مواضعها من بذرة العالم */
+function drawDecor(th){const r=rng(th.seed),c=(h,S,L,A)=>`hsla(${Math.round(h)},${S}%,${L}%,${A})`,h=th.hue,h2=th.hue2,left=r()<.5,X=left?30+r()*55:335+r()*55,Y=70+r()*120,
+    ball=(x,y,q,hue,A=1)=>{const g=ctx.createRadialGradient(x-q*.4,y-q*.4,q*.1,x,y,q);g.addColorStop(0,c(hue,75,70,.85*A));g.addColorStop(.7,c(hue,65,42,.8*A));g.addColorStop(1,c(hue,70,18,.75*A));ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,q,0,6.3);ctx.fill()},
+    cloud=(x,y,q,hue,A)=>{const g=ctx.createRadialGradient(x,y,0,x,y,q);g.addColorStop(0,c(hue,80,55,A));g.addColorStop(1,c(hue,80,55,0));ctx.fillStyle=g;ctx.fillRect(x-q,y-q,2*q,2*q)};
+  for(let i=0;i<5;i++)cloud(r()*W,r()*H,90+r()*120,i%2?h:h2,(.13+r()*.09)*th.dim);
+  ctx.lineCap='round';
+  if(th.decor==='planet'){const q=46+r()*26;cloud(X,Y,q*1.9,h2,.25);ball(X,Y,q,h2);ctx.save();ctx.beginPath();ctx.arc(X,Y,q,0,6.3);ctx.clip();ctx.strokeStyle=c(h2,80,80,.16);ctx.lineWidth=7;for(let i=-3;i<4;i++){ctx.beginPath();ctx.ellipse(X,Y+i*17,q*1.2,8,-.25,0,Math.PI);ctx.stroke()}ctx.restore()}
+  if(th.decor==='ring'){const q=32+r()*12,half=(a,b)=>{ctx.strokeStyle=c(h,90,82,.6);ctx.lineWidth=6;ctx.beginPath();ctx.ellipse(X,Y,q*1.85,q*.5,-.35,a,b);ctx.stroke();ctx.strokeStyle=c(h2,90,70,.4);ctx.lineWidth=3;ctx.beginPath();ctx.ellipse(X,Y,q*2.15,q*.62,-.35,a,b);ctx.stroke()};half(Math.PI,2*Math.PI);ball(X,Y,q,h2);half(0,Math.PI)}
+  if(th.decor==='moons'){ball(X,Y,30,h);ball(W-X,Y+150+r()*120,17,h2,.9);ball(X+(left?34:-34),Y+46,9,h2)}
+  if(th.decor==='spiral'){ctx.save();ctx.translate(X,Y+30);ctx.rotate(r()*6);ctx.scale(1,.55);cloud(0,0,80,h2,.55);for(let i=0;i<420;i++){const t=r()*3.1,a=t*2+(i%2)*Math.PI+(r()-.5)*.5,q=8+t*31;ctx.fillStyle=c(i%3?h2:h,90,80,.75-t*.18);ctx.fillRect(Math.cos(a)*q,Math.sin(a)*q,1.8,1.8)}ctx.restore()}
+  if(th.decor==='aurora')for(let j=0;j<3;j++){const y0=90+j*85+r()*40,ph=r()*6;for(let x=0;x<W;x+=6){const y=y0+Math.sin(x*.016+ph)*34,g=ctx.createLinearGradient(0,y-90,0,y+12);g.addColorStop(0,c(j%2?h:h2,90,60,0));g.addColorStop(.85,c(j%2?h:h2,90,66,.3));g.addColorStop(1,c(j%2?h:h2,90,66,0));ctx.fillStyle=g;ctx.fillRect(x,y-90,6,102)}}
+  if(th.decor==='sun'){const x=left?0:W;cloud(x,60,300,h2,.5);cloud(x,60,140,h2,.5);ctx.fillStyle=c(h2,100,86,.9);ctx.beginPath();ctx.arc(x,60,52,0,6.3);ctx.fill()}
+  if(th.decor==='rocks')for(let i=0;i<26;i++){const x=(i%2?0:314)+r()*106,y=r()*H,q=4+r()*13;ctx.save();ctx.translate(x,y);ctx.rotate(r()*6);ctx.fillStyle=c(h2,28,30+r()*18,.75);ctx.beginPath();for(let a=0;a<7;a++){const d=q*(.7+r()*.4);ctx.lineTo(Math.cos(a*.9)*d,Math.sin(a*.9)*d)}ctx.closePath();ctx.fill();ctx.fillStyle=c(h2,40,70,.35);ctx.beginPath();ctx.arc(-q*.25,-q*.25,q*.3,0,6.3);ctx.fill();ctx.restore()}
+  if(th.decor==='lines')for(const x0 of [8,314]){const pts=Array.from({length:7},(_,i)=>[x0+r()*98,50+i*92+r()*55]);ctx.strokeStyle=c(h2,90,80,.35);ctx.lineWidth=1.5;ctx.beginPath();for(const q of pts)ctx.lineTo(...q);ctx.stroke();for(const q of pts){cloud(q[0],q[1],13,h2,.6);ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(q[0],q[1],2.3,0,6.3);ctx.fill()}}
+}
+/* البوابة بألوان العالم الذي تؤدي إليه */
+function drawGate(){const y=gateY(),th=makeWorld(G.L+1),m=glow(18)+6;if(y<-80)return;
+  stamp(bake('gate',-92-m,-34-m,184+2*m,68+2*m,()=>{const g=ctx.createRadialGradient(0,0,4,0,0,92);g.addColorStop(0,'rgba(255,255,255,.95)');g.addColorStop(.45,th.edge);g.addColorStop(1,th.bg[1]);
+    ctx.fillStyle=g;ctx.strokeStyle=th.edge;ctx.lineWidth=6;ctx.shadowColor=th.glow;ctx.shadowBlur=18;ctx.beginPath();ctx.ellipse(0,0,90,32,0,0,6.3);ctx.fill();ctx.stroke()}),ROAD_C,y)}
 const LANE={v:'110,220,255',c:'255,200,80','':'160,230,255'},laneLit=[0,0];
 function drawBg(dt){
   const th=G?worldOf(G.L):WORLDS[0];
-  if(bakedWorld!==th){bakedWorld=th;for(const k of ['sky','road'])baked.delete(k)}
+  if(bakedWorld!==th){bakedWorld=th;for(const k of ['sky','road','gate'])baked.delete(k)}
   stamp(bake('sky',0,0,W,H,()=>{const g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,th.bg[0]);g.addColorStop(.6,th.bg[1]);g.addColorStop(1,th.bg[2]);
-    ctx.fillStyle=g;ctx.fillRect(0,0,W,H)},true));
-  for(const s of stars){s.y+=(4+s.z*8)*dt;if(s.y>H){s.y-=H;s.x=R()*W}
-    ctx.globalAlpha=.35+s.z*.6;ctx.fillStyle=th.star;ctx.fillRect(s.x,s.y,1.2+s.z*1.4,1.2+s.z*1.4)}
+    ctx.fillStyle=g;ctx.fillRect(0,0,W,H);if(th.decor)drawDecor(th)},true));
+  const dr=DRIFTS[th.drift]||DRIFTS.star;
+  for(const s of stars){s.y+=(4+s.z*8)*dr.v*dt;if(s.y>H){s.y-=H;s.x=R()*W}else if(s.y<0){s.y+=H;s.x=R()*W}
+    const q=(1.2+s.z*1.4)*dr.w;ctx.globalAlpha=(.35+s.z*.6)*dr.a;ctx.fillStyle=th.star;ctx.fillRect(s.x+(dr.sway?Math.sin(menuT*.8+s.z*40)*dr.sway:0),s.y,q,q*dr.h)}
   ctx.globalAlpha=1;
   if(!G){for(const d of deco){d.y+=40*dt;if(d.y>H+30){d.y=-30;d.h=R()*360}
     ctx.save();ctx.translate(d.x,d.y);ctx.rotate(d.rot+Math.sin(menuT+d.h)*.2);
@@ -826,6 +912,7 @@ function draw(dt){
   menuT+=dt;drawBg(dt);
   if(G){
     drawStack();drawCap();
+    if(G.trip&&G.state==='won')drawGate();
     G.blobs.forEach(drawBlob);G.gems.forEach(drawGem);drawCounters();
     if(G.boss&&G.boss.hp>0){drawBoss(G.boss);drawBossHp(G.boss)}
     const m=glow(8),shot=bake('shot',-1.8-m,-7-m,3.6+2*m,12+2*m,()=>{ctx.fillStyle='#ffef9a';ctx.shadowColor='#ffcf4d';ctx.shadowBlur=8;ctx.fillRect(-1.8,-7,3.6,12)}),
@@ -842,6 +929,8 @@ function draw(dt){
         else if(f.k==='rover')drawRover(p.x,p.y,.5+.5*p.e);else{ctx.save();ctx.translate(p.x,p.y);ctx.scale(.75-.35*p.e,.75-.35*p.e);drawIcon(f.ic,0,0);ctx.restore()}}}
     for(const p of G.parts){ctx.globalAlpha=Math.max(0,p.life/p.max);ctx.fillStyle=p.col;ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,6.3);ctx.fill()}
     ctx.globalAlpha=1;
+    const v=G.trip&&G.state==='won'?clamp(1-G.endT/.35,0,1):G.veil||0; // وميض العبور
+    if(v>0){ctx.globalAlpha=v*.85;ctx.fillStyle=(G.veil?worldOf(G.L):makeWorld(G.L+1)).edge;ctx.fillRect(-20,-20,W+40,H+40);ctx.globalAlpha=1}
     for(const t of G.texts){ctx.globalAlpha=Math.min(1,t.life/t.max*2);txt(t.t,t.x,t.y,t.size,t.col)}
     ctx.globalAlpha=1;
   }
@@ -892,6 +981,11 @@ function renderLevels(){
     else{b.textContent=i;if(s){const sm=document.createElement('small');sm.innerHTML='★'.repeat(s)+`<i>${'★'.repeat(3-s)}</i>`;b.appendChild(sm);b.classList.add('won')}if(i===save.unlocked)b.classList.add('cur');
       b.onclick=()=>{audio();startLevel(i)}}
     g.appendChild(b)}
+  // الرحلة اللانهائية: بطاقة تحت المراحل، تُفتح بعد الفوز بآخر مرحلة
+  const open=tripOpen(),T=save.trip,L=LEVELS+T.at,t=document.createElement('button');t.className='trip'+(open?'':' locked');t.disabled=!open;
+  t.innerHTML=`<b>${open?'':'🔒 '}الرحلة اللانهائية</b><small></small>`;
+  t.lastChild.textContent=!open?`تُفتح بعد الفوز بالمرحلة ${LEVELS}`:T.at>1?`العالم ${lvInfo(L).w+1}: ${lvInfo(L).name}`:'عوالم جديدة لا تنتهي';
+  if(open)t.onclick=()=>{audio();startLevel(L)};g.appendChild(t);
 }
 const UPS=[
   {k:'dmg',ic:'💥',t:'قوة النيران',d:l=>`ضرر الطلقة: ${(1+l*.5).toFixed(1)}`},
@@ -917,7 +1011,18 @@ function askOpinion(kind){
   for(const item in answers){const b=document.createElement('button');b.textContent=answers[item];$('askBtns').appendChild(b);
     b.onclick=()=>{track('opinion',{item,...at});flushTM();b.setAttribute('aria-pressed',true);$('askText').textContent='شكراً على رأيك!';document.querySelectorAll('#askBtns button').forEach(x=>x.disabled=true)}}
 }
+const worlds=n=>n===1?'عالماً واحداً':n===2?'عالمين':n<11?`${n} عوالم`:`${n} عالماً`;
+/* نهاية الرحلة عند خسارة: يبقى اللاعب في العالم نفسه، وتُصحَّح شدّته. العملات جُمعت عالماً عالماً عند كل بوابة */
+function finishTrip(){const B=G.boss,T=save.trip,L=G.L;
+  adaptTrip(false);save.coins+=G.coins;persist();tmLevel('lost',{stars:0});
+  $('rTitle').textContent=`توقفت عند العالم ${lvInfo(L).w+1}`;$('rStars').classList.add('hidden');$('rBar').classList.remove('hidden');$('rProg').style.width=$('hProg').style.width;
+  $('rText').textContent=B?`بقي للزعيم ${Math.max(1,Math.round(100*B.hp/B.max))}% من صحته`:`وصلت إلى الموجة ${G.wi} من ${G.waves.length}`;
+  $('rMore').textContent=G.run?`عبرت ${worlds(G.run)} دون توقف`+(G.run<T.top?`، ورقمك القياسي ${T.top}`:'، وهذا رقمك القياسي!'):'تعود من بداية هذا العالم، لا من أول الرحلة';
+  $('rMore').classList.remove('hidden');$('rCoins').textContent=G.coins;
+  $('rMain').textContent='تابع الرحلة';$('rMain').onclick=()=>{audio();startLevel(L)};$('rRetry').classList.add('hidden');
+  askOpinion('lost');show('result')}
 function finish(){
+  if(G.trip)return finishTrip();
   const won=G.state==='won',L=G.L,B=G.boss,worldEnd=L===LEVELS||lvInfo(L+1).w!==lvInfo(L).w;let st=0;
   if(won){G.coins+=G.n;st=STARS.filter(n=>G.n>=n).length;save.stars[L]=Math.max(save.stars[L]||0,st);if(L>=save.unlocked&&L<LEVELS)save.unlocked=L+1}
   adapt(won);save.coins+=G.coins;persist();tmLevel(won?'won':'lost',{stars:st});
@@ -929,9 +1034,9 @@ function finish(){
   $('rMore').textContent=!won?'طوّر قافلتك في الورشة ثم حاول مجدداً':st<3?`النجمة ${st<2?'الثانية':'الثالثة'} عند ${STARS[st]} مركبة`:'';
   $('rMore').classList.toggle('hidden',st===3);
   $('rCoins').textContent=G.coins;
-  const next=won&&L<LEVELS;
-  $('rMain').textContent=next?'المرحلة التالية':'إعادة المحاولة';
-  $('rMain').onclick=()=>{audio();startLevel(next?L+1:L)};
+  const next=won;
+  $('rMain').textContent=!won?'إعادة المحاولة':L<LEVELS?'المرحلة التالية':save.trip.at>1?'تابع الرحلة':'ابدأ الرحلة اللانهائية';
+  $('rMain').onclick=()=>{audio();startLevel(!next?L:L<LEVELS?L+1:LEVELS+save.trip.at)};
   $('rRetry').onclick=()=>{audio();startLevel(L)};
   $('rRetry').classList.toggle('hidden',!next);
   askOpinion(won?worldEnd&&'world':'lost');
@@ -955,7 +1060,7 @@ function renderSettings(){const st=consent==='yes';
 $('settingsBtn').onclick=()=>show('settings');
 $('soundBtn').onclick=()=>{save.sound=!save.sound;persist();renderSettings();audio();beep(600,.1,'triangle',.06)};
 /* البدء من جديد: all=false يصفّر المراحل والنجوم وشدّة الموجات فقط، all=true يصفّر العملات والورشة أيضاً. الصوت يبقى. */
-function resetProgress(all){track('reset',{item:all?'all':'levels'});flushTM();save.unlocked=1;save.stars={};save.heat={};if(all){save.coins=0;save.up={dmg:0,rate:0,start:0}}
+function resetProgress(all){track('reset',{item:all?'all':'levels'});flushTM();save.unlocked=1;save.stars={};save.heat={};save.trip=newTrip();if(all){save.coins=0;save.up={dmg:0,rate:0,start:0}}
   persist();audio();beep(300,.2,'triangle',.06,.6);show('levels')}
 $('resetBtn').onclick=()=>show('reset');
 /* الموافقة على الإحصاءات: بطاقة عند أول فتح، ثم مفتاح في الإعدادات. لا يظهران إلا حيث يعمل الإرسال (TM_LIVE) */
