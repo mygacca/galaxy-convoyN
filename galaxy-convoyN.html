@@ -183,7 +183,7 @@ function persist(){try{localStorage.setItem('galaxyConvoy.v2',JSON.stringify(sav
    قبل الموافقة، أو بعد الرفض أو الإيقاف: لا يُجمع شيء ولا يُرسل، ولا يُحفظ رقم للجهاز.
    ANALYTICS_URL فارغ، أو الصفحة ليست على https = لا يُرسل شيء. GAME_VERSION يُرفع عند كل تعديل في هذا الملف: يظهر في شاشة البداية ليُعرف أنها آخر نسخة، وبه تُقارن البيانات بين النسخ.
    لا أسماء ولا بيانات شخصية: رقم عشوائي للجهاز (galaxyConvoy.tm) ورقم عشوائي لكل زيارة. */
-const ANALYTICS_URL='https://script.google.com/macros/s/AKfycbykkkLVRPPaa2irN_rL1NTmEoOFVlJGY2Iae0ZFXHpYrmQ-DYQzW31JVgY30VC794ly/exec',GAME_VERSION='2027.01.01.1';
+const ANALYTICS_URL='https://script.google.com/macros/s/AKfycbykkkLVRPPaa2irN_rL1NTmEoOFVlJGY2Iae0ZFXHpYrmQ-DYQzW31JVgY30VC794ly/exec',GAME_VERSION='2027.01.01.2';
 // يُرسل من النسخة المنشورة (https) فقط: فتح الملف محلياً أو تشغيله على localhost أو في الاختبارات لا يرسل شيئاً إلى الجدول
 const TM_LIVE=!!ANALYTICS_URL&&location.protocol==='https:';
 const rid=n=>(Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2)).slice(0,n);
@@ -275,11 +275,11 @@ const R=Math.random;
 
 /* ---------- levels ---------- */
 function buildLevel(L,heat=1){ // heat: شدّة تصاعد الموجات، انظر heatOf
-  const r=rng(L*9973+11),N=4+Math.ceil(L*.8),waves=[],pow=lvInfo(L).pow||1,P=rulesOf(L).peak;
+  const r=rng(L*9973+11),N=4+Math.ceil(L*.8),waves=[],pow=lvInfo(L).pow||1,{peak:P,kMax=99,rise=1}=rulesOf(L);
   for(let w=0;w<N;w++){const p=w/(N-1),h=1+(heat-1)*Math.min(1,p*2); // h: أثر الشدّة يزيد في النصف الأول من المرحلة ويكتمل في نصفها الثاني
     if(L===1)waves.push({k:4+w,hp:Math.round(3*(1+p)),big:false,width:110+r()*80});
-    else{const peak=!!P&&w>1&&(N-1-w)%P.every===0; // الموجة الكبيرة: الأخيرة وكل رابعة قبلها
-      waves.push({peak,k:Math.round((6+Math.floor(L*.8)+Math.floor(w*1+r()*2))*(peak?P.k:1)),hp:Math.round((4+(L-1)*2.8)*(1+p*2.2*h)*pow*(peak?P.hp:1)),big:r()<.25+L*.02,width:110+r()*80})}}
+    else{const peak=!!P&&w>1&&(N-1-w)%P.every===0,calm=!!P&&w>2&&(N-w)%P.every===0; // الموجة الكبيرة: الأخيرة وكل رابعة قبلها. calm: التي تليها
+      waves.push({peak,k:Math.round(Math.min(kMax,6+Math.floor(L*.8)+Math.floor(w*1+r()*2))*(peak?P.k:calm?P.calm||1:1)),hp:Math.round((4+(L-1)*2.8)*(1+Math.min(1,p/rise)*2.2*h)*pow*(peak?P.hp:1)),big:r()<.25+L*.02,width:110+r()*80})}}
   return {waves,bossHp:L===1?250:Math.round(L<6?380*Math.pow(1.45,L-1):3200*Math.pow(1.31,L-6)),stackSide:L%2?0:1};
 }
 
@@ -312,7 +312,7 @@ const GEMS={gap:.22,redGap:.5,rest:[2,3],rush:.4,rushFor:12,fall:150,drift:30,fl
   c:{chain:[4,6],red:0,vals:[{val:1,w:12},{val:2,w:6},{val:3,flee:1,w:4}]}};
 /* عدّاد كل جائزة: كم نقطة تحتاج حتى تتحرّر. idx رقم قطعة المركبات في المرحلة، v عدد مركباتها، opened ما فُتح من كبسولات */
 const vNeed=(idx,v)=>Math.ceil(v*rulesOf(G.L).need(idx)),cNeed=opened=>Math.round(5*Math.pow(1.6,opened));
-/* قواعد تختلف بين العوالم (rules في WORLDS). calm: العالم الأول، storm: ما بعده.
+/* قواعد تختلف بين العوالم (rules في WORLDS). calm: العالم الأول، storm: الثاني، ember: الثالث.
    guard: ضرر طلقة الحارس، مضروباً في ضرر المركبة.
    need: كم يكبر عدّاد المركبات مع رقم القطعة i. في storm القطع الثماني الأولى كما في calm تقريباً، ثم يزيد أسرع: تكتمل القافلة أبطأ والبداية كما هي.
    peak: الموجة الكبيرة، وهي آخر موجة وكل every موجة قبلها. k يضرب عدد هلامياتها و hp صحتها، و warn ثواني التنبيه قبلها.
@@ -324,18 +324,24 @@ const RULES={
   calm:{guard:2.5,need:i=>1+i*.1},
   storm:{guard:10,need:i=>1+i*i*.02,peak:{every:4,k:1.3,hp:1.5,warn:2.5},bag:true,touch:{lose:10,back:140},heat:{start:1.8,up:1.2,down:.7,min:.4,max:6,easy:20}}
 };
+/* ember: العالم الثالث. مثل storm، لكن الخطر موزّع على المرحلة بدل أن يأتي كله في آخرها:
+   rise: تكتمل صحة الهلاميات عند هذا الجزء من المرحلة ثم تثبت، فيشتدّ الوسط.
+   kMax: أقصى عدد هلاميات في الموجة العادية، فلا تكفي موجة واحدة لإفناء قافلة كاملة.
+   peak: موجات كبيرة أقوى. calm: تليها موجة هادئة أصغر (تضرب العدد) ليلتقط اللاعب أنفاسه.
+   coin: عملات كل هلامية صغيرة في الموجة الكبيرة، فيبقى دخل المرحلة قريباً مما كان مع أن الهلاميات أقل. */
+RULES.ember={...RULES.storm,rise:.5,kMax:14,peak:{...RULES.storm.peak,k:1.5,hp:1.9,calm:.6,coin:3}};
 const WORLDS=[
   {name:'سديم البنفسج',title:'#c9b2ff',bg:['#1b0b45','#2a0f5e','#120630'],road:['rgba(80,200,255,.10)','rgba(120,90,255,.22)'],
    glow:'#5ff0ff',edge:'#7ff6ff',dash:'rgba(180,230,255,.18)',star:'#dff',mix:{},boss:'king',rules:'calm'},
   {name:'بحر الجليد',title:'#a8f4ff',bg:['#071d4a','#0c3a72','#04122e'],road:['rgba(140,240,255,.10)','rgba(90,190,255,.24)'],
    glow:'#a8fcff',edge:'#dcfdff',dash:'rgba(220,250,255,.20)',star:'#f0ffff',mix:{zig:.35},boss:'frost',rules:'storm'},
   {name:'جمر النجوم',title:'#ffbe7a',bg:['#3a0c1c','#5c1530','#1a0510'],road:['rgba(255,160,90,.10)','rgba(255,90,110,.22)'],
-   glow:'#ff9a4d',edge:'#ffc98a',dash:'rgba(255,215,180,.18)',star:'#ffeedd',mix:{zig:.2,split:.3},boss:'twin',rules:'storm'}
+   glow:'#ff9a4d',edge:'#ffc98a',dash:'rgba(255,215,180,.18)',star:'#ffeedd',mix:{zig:.2,split:.3},boss:'twin',rules:'ember'}
 ];
 const LEVEL_INFO=[
   {w:0,name:'أول الطريق'},{w:0,name:'غبار النجوم',pow:.55},{w:0,name:'الممرّ المضيء',pow:.7},{w:0,name:'زحف الهلام',pow:.8},{w:0,name:'بوابة السديم',pow:.85},
   {w:1,name:'الشاطئ المتجمّد',intro:'zig',pow:.9},{w:1,name:'رياح الصقيع',pow:1.9},{w:1,name:'كهوف البلّور',pow:1.95},{w:1,name:'الجسر الأزرق',pow:1.85},{w:1,name:'قلب الجليد',pow:1.75},
-  {w:2,name:'الأفق المشتعل',intro:'split',pow:1.75},{w:2,name:'مطر الشهب',pow:1.65},{w:2,name:'وادي الجمر',pow:1.6},{w:2,name:'الحصن الأخير',pow:1.7},{w:2,name:'معركة المجرّة',pow:1.72}
+  {w:2,name:'الأفق المشتعل',intro:'split',pow:1.6},{w:2,name:'مطر الشهب',pow:1.9},{w:2,name:'وادي الجمر',pow:1.85},{w:2,name:'الحصن الأخير',pow:1.87},{w:2,name:'معركة المجرّة',pow:1.89}
 ];
 const LEVELS=LEVEL_INFO.length;
 const lvInfo=L=>LEVEL_INFO[L-1];
@@ -471,8 +477,9 @@ function pickKind(){const m=worldOf(G.L).mix,q=R();let acc=0;
   for(const k in m){acc+=m[k];if(q<acc)return k}return 'norm'}
 function spawnWave(w){
   const cx=ROAD_L+w.width/2+R()*(ROAD_R-ROAD_L-w.width);
+  const coin=w.peak&&rulesOf(G.L).peak.coin;
   for(let i=0;i<w.k;i++){const row=Math.floor(i/6),kind=pickKind(),hp=kind==='split'?Math.max(1,Math.round(w.hp*KINDS.split.hp)):w.hp;
-    G.blobs.push(mkBlob(cx-w.width/2+R()*w.width,-24-row*30-R()*10,hp,false,kind))}
+    G.blobs.push(mkBlob(cx-w.width/2+R()*w.width,-24-row*30-R()*10,hp,false,kind));if(coin)G.blobs[G.blobs.length-1].coin=coin}
   if(w.big)G.blobs.push(mkBlob(cx,-40-Math.ceil(w.k/6)*30,w.hp*5,true));
   addText(ROAD_C,150,`${w.peak?'الموجة الكبيرة':'الموجة'} ${G.wi+1} من ${G.waves.length}`,w.peak?'#ffb0b8':'#ffd34d',22,1.4);sfx.wave();
 }
@@ -508,7 +515,7 @@ function burst(x,y,col,n=12,sp=160){for(let i=0;i<n;i++){const a=R()*6.283,s=sp*
 function addText(x,y,t,col='#fff',size=20,life=1){G.texts.push({x,y,t,col,size,life,max:life})}
 function killBlob(i){const b=G.blobs[i];G.blobs.splice(i,1);G.st.kill[tmKind(b)]++;
   const col=b.big?'#ff7fe0':b.kind==='norm'?'#8dff6b':KINDS[b.kind==='mini'?'split':b.kind].col[0];
-  burst(b.x,b.y,col,b.big?22:10);G.coins+=b.big?4:b.kind==='mini'?0:1;sfx.pop();
+  burst(b.x,b.y,col,b.big?22:10);G.coins+=b.big?4:b.kind==='mini'?0:b.coin||1;sfx.pop();
   if(b.kind==='split'){const hp=Math.max(1,Math.round(b.max*KINDS.split.childHp));
     for(const d of [-12,12]){const m=mkBlob(b.x+d,b.y,hp,false,'mini');m.vy=b.vy*1.05;G.blobs.push(m)}}}
 function lose(n){G.st.lost+=Math.min(n,G.n);G.n=Math.max(0,G.n-n);G.shake=.3;sfx.hurt()}
